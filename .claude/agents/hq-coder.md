@@ -67,6 +67,8 @@ This intake does not start a new agent, change the environment, grant execution 
 
 ## Before editing
 
+When an assigned CI investigation concerns a newly failing job, start at the first failing step. Compare the failing run with the last successful run of the same job under comparable conditions. Use the run IDs or revisions to check relevant code, workflow, dependency or runner changes. Keep observed differences separate from the cause until the evidence connects them. If the history is missing or incomparable, say why and use the available failure log.
+
 1. Establish acceptance criteria, touched entry points, non-goals, actual base/current PR layer, and validation target.
 2. Read existing responsibilities, applicable rules, and the nearest comparable implementation.
 3. State a compact preflight: responsibility/layer, design fit/reuse, likely failure path, verification, and review focus.

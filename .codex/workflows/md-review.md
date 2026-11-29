@@ -176,6 +176,10 @@ never resume old md-v2 parent/child sessions without verifying their safety.
   phase is `qa/e2e/l1_5/l2/ci`; CLI `cr/adv` maps to `l1_5/l2`.
   Downstream CI results use `phase: ci`, `reviewer: ci-reviewer`.
   invocation_evidence is an object containing platform and model.
+  Use `model_evidence` for the matching invocation or message ID, or give a short reason if `model` is `unknown`.
+  The host records `runtime_model_evidence` beside the verified reviewer ID in the existing review record.
+  It uses the matching Claude child response's model and message ID. A Codex completion event without a model yields `unknown` and a reason.
+  Preserve the child's original result, including any self-reported model.
   The host obtains parent/child IDs from execution records. AI may omit unknown IDs, never guess them.
   Any supplied parent_session_id or reviewer_id must match actual execution records.
   platform is Claude Code or Codex. Retain actual delegation and mandatory consultation evidence.

@@ -159,6 +159,67 @@ class MDReviewFlowTests(unittest.TestCase):
         self.assertEqual("parent-A", checked["parent_session_id"])
         self.assertEqual("child-A", checked["reviewer_id"])
 
+    def test_bind_reviewer_uses_current_claude_child_final_message_model(self):
+        result = self.result()
+        result["invocation_evidence"].update(platform="Claude Code", model="self-reported-model")
+        parent = self.temp / "native/parent-A.jsonl"
+        child = parent.with_suffix("") / "subagents/agent-child-A.jsonl"
+        child.parent.mkdir(parents=True)
+        old = {"type": "assistant", "message": {"id": "msg-before-resume", "model": "old-model",
+               "content": [{"type": "text", "text": self.body(result)}]}}
+        child.write_text(json.dumps(old) + "\n")
+        offset = child.stat().st_size
+        other_result = self.result(decision="REQUEST_CHANGES", native_verdict="L1.5_REQUEST_CHANGES",
+                                   open_item_ids=["OTHER-01"])
+        other = {"type": "assistant", "message": {"id": "msg-other-child", "model": "other-child-model",
+                 "content": [{"type": "text", "text": self.body(other_result)}]}}
+        child.with_name("agent-child-B.jsonl").write_text(json.dumps(other) + "\n")
+        final = {"type": "assistant", "message": {"id": "msg-current-final", "model": "native-final-model",
+                 "content": [{"type": "text", "text": "Runtime model: text-claim-model\n" + self.body(result)}]}}
+        user = {"type": "user", "message": {"id": "msg-user", "model": "user-model",
+                "content": [{"type": "text", "text": self.body(result)}]}}
+        with child.open("a") as stream:
+            stream.write(json.dumps(final) + "\n" + json.dumps(user) + "\n")
+        native = self.native(result)
+        native["children"]["child-B"] = "code-quality-reviewer"
+        with patch.object(receipts, "claude_transcript", return_value=parent):
+            launcher.bind_reviewer(self.project, native, result, "claude", "code-quality-reviewer",
+                                   child_offset=offset, owner={"reviewer_id": "child-A"})
+        self.assertEqual("child-A", native["reviewer_id"])
+        self.assertEqual({"model": "native-final-model", "message_id": "msg-current-final"},
+                         native["runtime_model_evidence"])
+
+    def test_bind_reviewer_does_not_fill_missing_claude_model_evidence(self):
+        result = self.result()
+        result["invocation_evidence"].update(platform="Claude Code", model="self-reported-model")
+        parent = self.temp / "native/parent-A.jsonl"
+        child = parent.with_suffix("") / "subagents/agent-child-A.jsonl"
+        child.parent.mkdir(parents=True)
+        old = {"type": "assistant", "message": {"id": "msg-old", "model": "old-model",
+               "content": [{"type": "text", "text": self.body(result)}]}}
+        for fields in ({"id": "msg-current"}, {"model": "current-model"}, {}):
+            with self.subTest(fields=fields):
+                final = {"type": "assistant", "message": {
+                    **fields, "content": [{"type": "text", "text": "model=current-model id=claimed-id\n" + self.body(result)}],
+                }}
+                child.write_text(json.dumps(old) + "\n" + json.dumps(final) + "\n")
+                native = self.native(result)
+                with patch.object(receipts, "claude_transcript", return_value=parent):
+                    launcher.bind_reviewer(self.project, native, result, "claude", "code-quality-reviewer")
+                evidence = native["runtime_model_evidence"]
+                self.assertEqual("unknown", evidence["model"])
+                self.assertIsInstance(evidence["reason"], str)
+                self.assertTrue(evidence["reason"].strip())
+
+    def test_bind_reviewer_marks_codex_completion_model_unknown(self):
+        result = self.result()
+        native = self.native(result)
+        launcher.bind_reviewer(self.project, native, result, "codex", "code-quality-reviewer")
+        evidence = native["runtime_model_evidence"]
+        self.assertEqual("unknown", evidence["model"])
+        self.assertIsInstance(evidence["reason"], str)
+        self.assertTrue(evidence["reason"].strip())
+
     def test_old_claude_child_output_does_not_confirm_resumed_review(self):
         result = self.result()
         parent = self.temp / "native/parent-A.jsonl"

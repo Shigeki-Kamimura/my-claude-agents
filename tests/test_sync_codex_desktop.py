@@ -95,6 +95,78 @@ class DesktopSyncTests(unittest.TestCase):
         with self.assertRaisesRegex(sync.Stop, 'security/config delta'):
             self.plan()
 
+    def test_apply_records_models_for_changed_roles_and_preserves_override(self):
+        self.put('worker', extra={'model': 'source-model'})
+        self.put('adviser', extra={'model': 'unchanged-model'})
+        self.apply()
+        path = self.dest / 'agents/worker.toml'
+        local = sync.toml(path.read_bytes(), 'installed')
+        local['model'] = 'local-override'
+        path.write_bytes(sync.encode(local))
+        before = path.read_bytes()
+        adviser = (self.dest / 'agents/adviser.toml').read_bytes()
+        self.put('worker', 'Updated obligation.\n', extra={'model': 'source-model'})
+        backups = set((self.dest / 'backups/desktop-agent-sync').iterdir())
+        manifests = []
+        actual = sync.atomic
+
+        def observe_manifest(path, data):
+            actual(path, data)
+            if path.name == 'manifest.json':
+                manifests.append(json.loads(path.read_text()))
+
+        with patch.object(sync, 'atomic', side_effect=observe_manifest), contextlib.redirect_stdout(io.StringIO()):
+            sync.main(['--source', str(self.source), '--destination', str(self.dest), '--apply'])
+        backup, = set((self.dest / 'backups/desktop-agent-sync').iterdir()) - backups
+        manifest = json.loads((backup / 'manifest.json').read_text())
+        installed = path.read_bytes()
+        self.assertEqual(sync.toml(installed, 'installed')['model'], 'local-override')
+        self.assertEqual((self.dest / 'agents/adviser.toml').read_bytes(), adviser)
+        self.assertEqual(manifest['status'], 'applied')
+        self.assertEqual(manifest['files'], {
+            'agents/worker.toml': {
+                'before': sync.sha(before), 'after': sync.sha(installed),
+                'source_model': 'source-model', 'installed_model': 'local-override',
+            },
+        })
+        self.assertNotIn('actual_model', manifest)
+        self.assertNotIn('runtime_model', manifest)
+        self.assertEqual(set(self.tree(backup)), {'manifest.json', 'agents/worker.toml'})
+        self.assertTrue(any(m['status'] == 'applying' for m in manifests))
+        for state in manifests:
+            if state['status'] != 'applied':
+                self.assertEqual(set(state['files']['agents/worker.toml']), {'before', 'after'})
+
+    def test_apply_model_metadata_uses_null_and_is_removed_on_failure(self):
+        backup = self.apply()
+        manifest = json.loads((backup / 'manifest.json').read_text())
+        self.assertEqual(manifest['files']['agents/worker.toml'], {
+            'before': None,
+            'after': sync.sha((self.dest / 'agents/worker.toml').read_bytes()),
+            'source_model': None, 'installed_model': None,
+        })
+        for name, entry in manifest['files'].items():
+            if name != 'agents/worker.toml':
+                self.assertEqual(set(entry), {'before', 'after'})
+        self.put('worker', 'Updated obligation.\n')
+        before = (self.dest / 'agents/worker.toml').read_bytes()
+        backups = set((self.dest / 'backups/desktop-agent-sync').iterdir())
+        actual = sync.atomic
+
+        def fail_final_manifest(path, data):
+            if path.name == 'manifest.json' and json.loads(data)['status'] == 'applied':
+                raise OSError('simulated final manifest failure')
+            return actual(path, data)
+
+        with patch.object(sync, 'atomic', side_effect=fail_final_manifest), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaisesRegex(OSError, 'simulated final manifest failure'):
+                self.apply()
+        failed, = set((self.dest / 'backups/desktop-agent-sync').iterdir()) - backups
+        state = json.loads((failed / 'manifest.json').read_text())
+        self.assertEqual(state['status'], 'rolled_back')
+        self.assertEqual(set(state['files']['agents/worker.toml']), {'before', 'after'})
+        self.assertEqual((self.dest / 'agents/worker.toml').read_bytes(), before)
+
     def test_adopt_source_model_updates_only_the_named_model(self):
         self.put('worker', extra={
             'model': 'gpt-6.1-sol', 'model_reasoning_effort': 'xhigh', 'service_tier': 'fast',

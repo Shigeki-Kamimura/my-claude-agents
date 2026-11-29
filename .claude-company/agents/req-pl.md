@@ -310,6 +310,7 @@ Define each screen by its primary user decision/action.
 * Success signal
 
 Ask ONE question only if blocked.
+For a choice the user must make, state what changes for the people affected under each viable option. Recommend one with a brief reason when the evidence supports it, then ask for that single decision. If only a fact is missing, ask for the fact directly.
 
 ---
 

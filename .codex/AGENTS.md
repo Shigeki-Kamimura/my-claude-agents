@@ -137,6 +137,8 @@ Default strategy:
 - React/Vue specialists -> GPT-6 Luna / xhigh
 - sol-escalation -> GPT-6.2 Sol / high
 
+In ordinary reviews, record the role, runtime model and matching native invocation or response ID once in the existing review result or `Specialist Usage`. On first use after a sync, note a difference from `installed_model` if the matching manifest is available. A source TOML, installed override, requested model or parent model is configuration evidence only. When native evidence does not identify the reviewer's model, record `unknown` and why. Reuse the normal invocation without starting an extra review.
+
 Reasoning:
 - Use GPT-6.2 Sol for normal requirement planning, implementation, and high-value review.
 - Use GPT-6.2 Astra for adviser (first-pass L2 boundary review) and bounded Codex PCR validation.

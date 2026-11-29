@@ -246,7 +246,8 @@ def build_dispatch(folder, request):
                 "native_verdict": "<子が記入>", "coverage": "<COMPLETE|PARTIAL|BLOCKED のいずれか1語>",
                 "decision": "<APPROVE|REQUEST_CHANGES|NEEDS_USER_INPUT|BLOCKED|CONTINUE_REVIEW のいずれか1語>",
                 "open_item_ids": [], "questions": [], "handoffs": [],
-                "invocation_evidence": {"platform": "Claude Code", "model": "<子が記入>"}}
+                "invocation_evidence": {"platform": "Claude Code", "model": "<実行元で確認したモデル、または unknown>",
+                                        "model_evidence": "<その担当の実行ID・応答ID、または未確認の理由>"}}
     lines = [f"Workflow: {wf} / phase {request['phase']} / review_kind {request.get('review_kind')}"
              + (f" / round_id {request['round_id']}" if request.get("round_id") else ""),
              f"Direction: {wf}", f"review.md: {folder / 'review.md'}",
@@ -359,29 +360,33 @@ def print_briefing(args):
     return 0
 
 
-def child_final_text(project, native, child, provider, child_offset=0):
-    """実子の最終応答を、書換えずに原本から取り出します。"""
-    if provider == "claude":
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", child):
-            raise ValueError("実子IDの形式が不正です")
-        parent_path = receipts.claude_transcript(project, native["parent_session_id"])
-        child_path = parent_path.with_suffix("") / "subagents" / ("agent-" + child + ".jsonl")
-        messages = receipts.records(child_path, child_offset)
-        texts = []
-        for row in messages:
-            message = row.get("message", {})
-            content = message.get("content", []) if isinstance(message, dict) else []
-            if row.get("type") == "assistant" and isinstance(content, list):
-                text = "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
-                if text:
-                    texts.append(text)
-        return texts[-1] if texts else ""
-    return native["completed"].get(child, "")
+def child_final_response(project, native, child, provider, child_offset=0):
+    """実子の最終応答と、その応答で確認できるモデル情報を返します。"""
+    if provider != "claude":
+        return native["completed"].get(child, ""), {"model": "unknown", "reason": "Codexの担当完了イベントにモデル名がありません。"}
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", child):
+        raise ValueError("実子IDの形式が不正です")
+    parent_path = receipts.claude_transcript(project, native["parent_session_id"])
+    child_path = parent_path.with_suffix("") / "subagents" / ("agent-" + child + ".jsonl")
+    unknown = {"model": "unknown", "reason": "担当の最終応答でモデル名と応答IDの組を確認できません。"}
+    for row in reversed(receipts.records(child_path, child_offset)):
+        message = row.get("message")
+        if row.get("type") != "assistant" or not isinstance(message, dict) or not isinstance(message.get("content"), list):
+            continue
+        text = "".join(b["text"] for b in message["content"] if isinstance(b, dict) and b.get("type") == "text"
+                       and isinstance(b.get("text"), str))
+        if text:
+            model, message_id = message.get("model"), message.get("id")
+            if all(isinstance(value, str) and value.lower() != "unknown" and
+                   re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}", value) for value in (model, message_id)):
+                return text, {"model": model, "message_id": message_id}
+            return text, unknown
+    return "", unknown
 
 
 def child_result_matches(project, native, checked, provider, child_offset=0):
     child = checked["reviewer_id"]
-    body = child_final_text(project, native, child, provider, child_offset)
+    body, model_evidence = child_final_response(project, native, child, provider, child_offset)
     child_result = receipts.workflow_result(body)
     evidence = child_result.get("invocation_evidence")
     if (not isinstance(evidence, dict) or evidence.get("parent_session_id") not in (None, native["parent_session_id"])
@@ -389,6 +394,7 @@ def child_result_matches(project, native, checked, provider, child_offset=0):
         raise ValueError("子原本が記した親子IDが実行記録と一致しません")
     if receipts.semantic_result(child_result) != receipts.semantic_result(checked["result"]):
         raise ValueError("親の判定欄が実子の最終判定欄と一致しません")
+    return model_evidence
 
 
 def bind_reviewer(project, native, result, provider, expected_role, child_offset=0, owner=None):
@@ -397,14 +403,14 @@ def bind_reviewer(project, native, result, provider, expected_role, child_offset
         if role not in (None, expected_role):
             continue
         try:
-            child_result_matches(project, native, {"reviewer_id": child, "result": result}, provider,
-                                 child_offset if owner and owner["reviewer_id"] == child else 0)
+            evidence = child_result_matches(project, native, {"reviewer_id": child, "result": result}, provider,
+                                            child_offset if owner and owner["reviewer_id"] == child else 0)
         except (ValueError, KeyError, OSError, TypeError):
             continue
-        matches.append(child)
+        matches.append((child, evidence))
     if len(matches) != 1:
         raise ValueError("判定原本に一致する実担当を1人に確定できません")
-    native["reviewer_id"] = matches[0]
+    native["reviewer_id"], native["runtime_model_evidence"] = matches[0]
 
 
 def preflight_owner(project, phase, state, owner, previous, policy_id, resume):
@@ -711,7 +717,7 @@ def run(args):
                 try:
                     if len(ids) != 1:
                         raise ValueError("実子を1人に確定できません")
-                    verbatim = child_final_text(config["project"], native, ids[0], provider, child_offset if active_owner else 0)
+                    verbatim, _ = child_final_response(config["project"], native, ids[0], provider, child_offset if active_owner else 0)
                     checked, handoffs = accept(verbatim)
                 except (ValueError, KeyError, TypeError, OSError) as child_error:
                     raise ValueError(f"{parent_error}（実子原本の採用も不可: {child_error}）") from None
@@ -720,6 +726,7 @@ def run(args):
                 body, meta["result_source"] = verbatim, "child_verbatim"
             state["handoffs"] = handoffs
             meta.update({k: checked[k] for k in ("parent_session_id", "reviewer_id", "approved")})
+            meta["runtime_model_evidence"] = native["runtime_model_evidence"]
             meta.update(provenance.independence_record(config, checked["result"]["invocation_evidence"]))
             meta["status"] = "APPROVED" if checked["approved"] else "REVIEWED"
             if fresh:

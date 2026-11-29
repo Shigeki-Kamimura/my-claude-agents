@@ -117,6 +117,13 @@ wsl.exe -d Ubuntu-Preview -- python3 /home/shigeki/projects/my-claude-agents/syn
 
 ## 検証と実行中セッション
 
+同期に成功すると、バックアップの `manifest.json` に更新した担当の設定が残ります。
+`source_model` は原本の値、`installed_model` は端末に書いた後で読み戻した値です。モデルを指定していない場合は `null` です。
+
+次にその担当を使った通常レビューで、担当名・実行モデル・根拠の実行IDを既存のレビュー記録に一度残します。
+対応する `manifest.json` があれば、`installed_model` と違っていた場合はその差も記します。
+担当に結び付く実行情報でモデル名を確かめられないときは、`unknown` と理由を記します。同期の確認だけを目的としたレビュー起動は不要です。
+
 ```bash
 cd /home/shigeki/projects/my-claude-agents
 python3 -B -m unittest discover -s tests -p 'test_sync_codex_desktop.py' -v

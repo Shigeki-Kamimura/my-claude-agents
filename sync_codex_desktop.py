@@ -464,11 +464,20 @@ def apply(p):
                 written.append(name)
             if snapshot(p['source']) != p['source_bytes'] or git_state(p['source']) != p['source_state']:
                 raise Stop('Source changed during apply')
+            verified_files = {}
             for name, data in p['changes'].items():
-                if read(safe(dest, name)) != data:
+                installed = read(safe(dest, name))
+                if installed != data:
                     raise Stop(f'Write verification failed: {name}')
-            manifest['status'] = 'applied'
-            atomic(meta, json.dumps(manifest, indent=2).encode())
+                entry = dict(manifest['files'][name])
+                if name.startswith('agents/') and name.endswith('.toml'):
+                    for key, raw in (('source_model', p['source_bytes']['.codex/' + name]),
+                                     ('installed_model', installed)):
+                        model = toml(raw, name).get('model')
+                        entry[key] = model if isinstance(model, str) and model.strip() else None
+                verified_files[name] = entry
+            # 端末で検証できた設定値は、適用が成功した記録だけに残します。
+            atomic(meta, json.dumps({**manifest, 'status': 'applied', 'files': verified_files}, indent=2).encode())
         except BaseException:
             try:
                 for name in reversed(written):
@@ -489,6 +498,8 @@ def apply(p):
                 print('Recovery backup:', backup, file=sys.stderr)
             raise
         print('Applied. Verified backup:', backup)
+        if any('installed_model' in entry for entry in verified_files.values()):
+            print('更新した担当の設定値は manifest.json にあります。実行モデルは次の通常レビューで確認します。')
         return backup
 
 

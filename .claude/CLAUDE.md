@@ -137,6 +137,7 @@ Default strategy:
 - opus-escalation -> Opus / high
 
 Use project defaults `model: sonnet` / `effortLevel: medium` for coordination; explicit user model choices take precedence. Dedicated agents keep their own frontmatter model/effort. Do not pass an Agent-call `model` or `effort` override that replaces these role settings, especially Adviser’s fixed Opus 5.5. Record the actual model when available; an overridden/unavailable required L2 model is pending, never silently substituted.
+In ordinary reviews, keep the role, runtime model and its native evidence together once in the existing review result or `Specialist Usage`. Use evidence from that reviewer's invocation, such as the child assistant response's model and message ID. If unavailable, record `unknown` and why. A frontmatter setting or parent response is insufficient. Reuse the normal invocation without starting an extra review.
 
 Budget rule:
 - Sonnet remains the default for planning, implementation, L1.5, QA, specialists, and normal convergence review.
