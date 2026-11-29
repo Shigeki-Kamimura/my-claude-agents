@@ -4,8 +4,8 @@
 # Project-scoped configuration for Codex.
 # Strategy:
 # - Keep the primary coordinator on GPT-6.2 Sol / high.
-# - Use GPT-6.2 Sol for requirement planning, implementation, and high-value review.
-# - Use GPT-6.2 Astra / high only for adviser (first-pass L2 review).
+# - Use GPT-6.2 Sol for implementation and high-value review.
+# - Use GPT-6.2 Astra / high for req-pl (requirement planning) and adviser (first-pass L2 review).
 # - Use GPT-6.2 Sol / high for E2E and NestJS/Spring specialists.
 # - Keep routing and React/Vue specialists on GPT-6 Luna.
 # - Keep CLI profiles in CODEX_HOME as separate *.config.toml files.

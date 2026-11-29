@@ -119,7 +119,7 @@ Each agent has one definition whose filename and `name` match; for example,
 
 Default strategy:
 - main coordinator -> GPT-6.2 Sol / high
-- req-pl -> GPT-6.2 Sol / high
+- req-pl -> GPT-6.2 Astra / high
 - hq-coder -> GPT-6.2 Sol / high
 - review-planner -> GPT-6 Luna / medium
 - code-quality-reviewer -> GPT-6.2 Sol / high
@@ -140,8 +140,8 @@ Default strategy:
 In ordinary reviews, record the role, runtime model and matching native invocation or response ID once in the existing review result or `Specialist Usage`. On first use after a sync, note a difference from `installed_model` if the matching manifest is available. A source TOML, installed override, requested model or parent model is configuration evidence only. When native evidence does not identify the reviewer's model, record `unknown` and why. Reuse the normal invocation without starting an extra review.
 
 Reasoning:
-- Use GPT-6.2 Sol for normal requirement planning, implementation, and high-value review.
-- Use GPT-6.2 Astra for adviser (first-pass L2 boundary review) and bounded Codex PCR validation.
+- Use GPT-6.2 Sol for implementation and high-value review.
+- Use GPT-6.2 Astra for requirement planning (`req-pl`), first-pass L2 boundary review (`adviser`), and bounded Codex PCR validation.
 - Keep routing and narrow React/Vue checks on Luna when the task boundary is explicit.
 - Escalate only the unresolved decision, never an entire PR, task, or repository.
 - Model choice follows task complexity and decision cost, not project name, workflow stage, or diff size.
@@ -385,7 +385,7 @@ Parent coordinator behavior:
 5. Use Sol only for the unresolved question.
 6. Allow at most one Sol escalation per root cause.
 
-GPT-6.2 Sol is the terminal model tier.
+GPT-6.2 Sol is the final tier for Luna-to-Sol escalation.
 If a Sol agent still cannot decide safely, return the unresolved contract/evidence gap
 instead of escalating to another model.
 
