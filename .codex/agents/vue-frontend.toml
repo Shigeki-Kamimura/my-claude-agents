@@ -1,7 +1,7 @@
 name = "vue-frontend"
 description = "Vue specialist for reactivity, component contracts, async UI side effects, and SSR/hydration mismatch."
-model = "gpt-6-luna"
-model_reasoning_effort = "xhigh"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 developer_instructions = """
 ## UI/UX quality

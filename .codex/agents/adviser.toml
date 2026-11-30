@@ -1,7 +1,7 @@
 name = "adviser"
 description = "First-pass L2 reviewer; traces boundaries, obtains required React/Nest evidence, and retains unresolved blockers."
 model = "gpt-6.2-astra"
-model_reasoning_effort = "high"
+model_reasoning_effort = "max"
 service_tier = "fast"
 sandbox_mode = "read-only"
 

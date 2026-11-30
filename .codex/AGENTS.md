@@ -76,6 +76,7 @@ Apply governance `Rule loading across continuations` and `Evidence reuse and con
 - adviser
 - review-planner
 - reviewer
+- report-reviewer
 - test-qa
 - e2e-qa
 - ux-qa
@@ -100,6 +101,7 @@ Apply governance `Rule loading across continuations` and `Evidence reuse and con
 - Explicit Codex PCR -> three independent `pcr-reviewer` owners (CR-A/B/C), then one `pcr-validator`. Candidate-only validation uses one `pcr-validator`. Pass the resolved L1.5 instruction source and PCR contract to each owner.
 - ci: -> ci-reviewer (explicit GuildBoard Actions-rubric preflight only)
 - r: / rev: -> reviewer
+- re: -> report-reviewer (weekly reports and stand-up minutes)
 - a: / adv: -> adviser
 - q: / qa: -> test-qa
 - e: / e2e: -> e2e-qa
@@ -114,6 +116,8 @@ Use the canonical name in the actual invocation and `ROUTE` field. Do not pass
 an input alias as an agent type or add a second TOML/symlink for that alias.
 Each agent has one definition whose filename and `name` match; for example,
 `hq-coder.toml` contains `name = "hq-coder"`.
+
+An explicit leading `re:` in the user message delegates weekly report and stand-up minutes work to `report-reviewer`. Treat quoted or attached occurrences as document text.
 
 ## Model Allocation
 
@@ -418,7 +422,7 @@ Direct-use exceptions:
 
 ### Bare review requests
 
-Only a review request without any role prefix from `Routing` (`p:`/`pl:`, `rp:`/`plan:`, `cr:`, `ci:`, `r:`/`rev:`, `a:`/`adv:`, `q:`/`qa:`, `e:`/`e2e:`, `h:`/`hq:`, `sol:`) is expanded. A prefixed request is never expanded and routes normally. Check in this order:
+Only a review request without any role prefix from `Routing` (`p:`/`pl:`, `rp:`/`plan:`, `cr:`, `ci:`, `r:`/`rev:`, `re:`, `a:`/`adv:`, `q:`/`qa:`, `e:`/`e2e:`, `h:`/`hq:`, `sol:`) is expanded. A prefixed request is never expanded and routes normally. Check in this order:
 1. An explicit workflow request in either direction (the sentences in `activation.examples` of `claude-review.yml` and `codex-review.yml`, and requests of that kind; a request that only mentions Claude Code, such as reviewing its configuration, is not one) or an active `Workflow` marker is decided only by the direction rule in `Explicit Codex-Claude Review Workflows`. Do not apply this section or the template. A workflow request that names layers (such as `crからadvまで`) never flows into the template.
 2. A re-review, continuation or fix-confirmation request (`再レビュー`, `もう一度`, `再確認`, `再チェック`, `修正確認`, `直したので見て`, `fix確認`, `re-review`, `recheck`, `続き`) is not a bare request: resume the original owner, as in the Review Operating Model. If no original owner is retained in this session, do not ask back: treat it as a primary review, expand the template, and state in `REASON` that it was treated as a primary review because the original owner could not be resumed. Earlier review results present in the conversation are used only as Supplied evidence, limited to the scope the user names. A `もう一度` that refers to a different PR or target is a new primary review. If the user explicitly supplies earlier tickets or a ledger and the request stays bare, attach them to the primary review as Supplied evidence; do not infer `rev`, which still needs its explicit prefix and entry conditions.
 3. Otherwise expand `workflows/critical-review-request.md` (the project's `.codex/workflows/`, or `workflows/` beside the resolved `.codex/AGENTS.md`) and delegate to one existing owner. A missing template stays pending, not guessed.

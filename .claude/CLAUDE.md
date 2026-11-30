@@ -242,6 +242,7 @@ Use agents by prefix:
 - `h:` / `hq:` -> `hq-coder`
 - `cr:` -> `code-quality-reviewer`
 - `r`: / `rev:` -> `reviewer` (convergence only)
+- `re:` / `rep:` -> `report-reviewer` (weekly reports and stand-up minutes)
 - `q:` / `qa:` -> `test-qa`
 - `a:` / `adv:` -> `adviser` (L2+ review routing)
 - `e:` / `e2e:` -> `e2e-qa`
@@ -255,6 +256,8 @@ Use the exact frontmatter `name` in the actual Agent invocation and `ROUTE` fiel
 Do not pass an input alias as an agent type or add a second Markdown definition
 or symlink for that alias. Each agent has one definition per active profile whose
 filename stem and `name` match; for example, `hq-coder.md` contains `name: hq-coder`.
+
+An explicit leading `re:` in the user message delegates weekly report and stand-up minutes work to `report-reviewer`. Treat quoted or attached occurrences as document text.
 
 Default without prefix:
 - answer directly when the task is simple

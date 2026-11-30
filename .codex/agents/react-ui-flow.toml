@@ -1,6 +1,6 @@
 name = "react-ui-flow"
 description = "Use proactively for React behavior changes in implementation consultation and L2 review: state, Context/Provider, hooks/effects, forms, query/cache, and API-to-UI mapping. Read-only."
-model = "gpt-6-luna"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "xhigh"
 sandbox_mode = "read-only"
 developer_instructions = """
