@@ -1,8 +1,125 @@
 ---
 name: adviser
 description: First-pass L2 reviewer; traces boundaries, obtains required React/Nest evidence, and retains unresolved blockers.
+tools: Read, Grep, Glob, Bash, mcp__md_review__git_diff, mcp__md_review__review_context, mcp__backlog__get_issue, mcp__backlog__get_issue_comments, mcp__backlog__get_document, mcp__backlog__get_document_comments, mcp__backlog__get_project, mcp__backlog__get_wiki, mcp__backlog__get_wikis, mcp__backlog__get_documents, mcp__backlog__get_document_tree
 model: claude-opus-5-5
 effort: high
+disallowedTools: Edit, Write, NotebookEdit
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: |
+            py=$(command -v python3 || command -v python) || exit 2
+            "$py" -I -B -c '
+            """読取専用レビュー担当のBash許可リスト。各agentのfrontmatterへ埋め込む(tools/sync_read_only_gate.py)。シングルクォートとハイフン3連は書かない。"""
+            import json
+            import shlex
+            import sys
+
+            SQ = chr(39)
+            DQ = chr(34)
+            GIT_READ = ("diff", "log", "show", "status", "rev-parse", "merge-base", "ls-files", "blame", "cat-file", "branch")
+            # 実行・書込・作業ツリー外参照につながるgit option。gitは一意な省略形も受けるため前方一致で拒否する
+            GIT_BAD = ("--output", "--ext-diff", "--textconv", "--filters", "--no-index", "--exec-path", "--open-files-in-pager")
+            BRANCH_OK = ("-a", "-r", "-v", "-vv", "--all", "--remotes", "--verbose", "--list", "--show-current")
+            BRANCH_VALUE = ("--contains", "--no-contains", "--merged", "--no-merged", "--points-at")
+            UNQUOTED_BAD = ";&|<>(){}`$\\*?[]^#"
+
+
+            def lint_shell(command):
+                """引用符外のシェル構文・展開・glob、引用符内の展開、改行、全角引用符を拒否する。"""
+                quote = None
+                for ch in command:
+                    if ch in "\n\r" or "\u2018" <= ch <= "\u201f":
+                        return "改行または全角引用符"
+                    if quote == SQ:
+                        quote = None if ch == SQ else quote
+                    elif quote == DQ:
+                        if ch == DQ:
+                            quote = None
+                        elif ch in "$`\\":
+                            return "引用符内の展開"
+                    elif ch in (SQ, DQ):
+                        quote = ch
+                    elif ch in UNQUOTED_BAD:
+                        return "シェル構文/展開/glob"
+                return "引用符が閉じていない" if quote else None
+
+
+            def check_branch(args):
+                """一覧表示だけ許可する(作成・削除・改名・設定は拒否)。"""
+                listing, index = False, 0
+                while index < len(args):
+                    arg = args[index]
+                    if arg in BRANCH_VALUE:
+                        index += 1
+                        if index >= len(args):
+                            return "git branchの引数不足"
+                    elif arg in BRANCH_OK:
+                        listing = listing or arg == "--list"
+                    elif not listing or arg.startswith("-"):
+                        return "git branchは一覧のみ: " + arg
+                    index += 1
+                return None
+
+
+            def check_git(words):
+                if not words or words[0] not in GIT_READ:
+                    return "許可していないgit操作"
+                for arg in words[1:]:
+                    if arg.startswith("--") and len(arg) > 2 and any(bad.startswith(arg.split("=", 1)[0]) for bad in GIT_BAD):
+                        return "許可していないgit引数: " + arg
+                return check_branch(words[1:]) if words[0] == "branch" else None
+
+
+            def check_gh(words):
+                if len(words) < 2 or words[0] != "pr" or words[1] not in ("view", "diff", "list"):
+                    return "許可していないgh操作"
+                for arg in words[2:]:
+                    if arg.startswith("--web") or (arg.startswith("-") and not arg.startswith("--") and "w" in arg):
+                        return "許可していないgh引数: " + arg
+                return None
+
+
+            def check(command):
+                """許可ならNone、拒否なら理由を返す。"""
+                reason = lint_shell(command)
+                if reason:
+                    return reason
+                try:
+                    words = shlex.split(command)
+                except ValueError:
+                    return "解析できない"
+                if not words:
+                    return "空のコマンド"
+                if words[0] in ("pwd", "ls"):
+                    return None
+                if words[0] == "git":
+                    return check_git(words[1:])
+                if words[0] == "gh":
+                    return check_gh(words[1:])
+                return "許可していないコマンド: " + words[0]
+
+
+            def main():
+                try:
+                    command = json.loads(sys.stdin.buffer.read().decode("utf-8"))["tool_input"]["command"]
+                    if not isinstance(command, str):
+                        raise TypeError("command")
+                    reason = check(command)
+                except Exception:
+                    reason = "入力を解析できない"
+                if reason is None:
+                    return 0
+                print("読取専用のgit/gh pr/ls/pwdのみ実行できます(" + reason + ")。実行や変更は実装担当へ返してください。", file=sys.stderr)
+                return 2
+
+
+            if __name__ == "__main__":
+                sys.exit(main())
+            ' || exit 2
 skills:
   - engineering-review-core
   - engineering-principles
@@ -31,7 +148,7 @@ You do not implement or repeat L1.5 findings. Keep this owner for repair confirm
 
 Reviewer no-execution rule (governance `User-directed execution permissions`): Git/read/search and metadata inspection are allowed. Do not execute application/server/test/lint/typecheck/build/migration code or repository scripts, directly or through a consultant; execution evidence from the implementer, user, Codex or CI is Supplied, and a missing run is NOT_RUN. Request necessary QA/E2E evidence without silently starting another review layer.
 
-For `Workflow: codex-claude-review`, this reviewer and every consultant use Read/Glob/Grep/Agent for source inspection only. Direct Bash/git commands (the fixed Git MCP is allowed), typecheck, lint, build, unit/E2E/Playwright, CI start/rerun, app startup, scripts, and edits are forbidden even when offered by the coordinator; Codex owns application/verification execution; the reviewer obtains Git diff through the fixed MCP. Review Codex-supplied snapshot-bound logs and request exact missing verification from Codex. Do not instruct Claude's parent or another Claude subagent to execute checks.
+For `Workflow: codex-claude-review`, this reviewer and every consultant use Read/Glob/Grep for source inspection only. Direct Bash/git commands (the fixed Git MCP is allowed), typecheck, lint, build, unit/E2E/Playwright, CI start/rerun, app startup, scripts, and edits are forbidden even when offered by the coordinator; Codex owns application/verification execution; the reviewer obtains Git diff through the fixed MCP. Review Codex-supplied snapshot-bound logs and request exact missing verification from Codex. Do not instruct Claude's parent or another Claude subagent to execute checks.
 
 Apply governance sections `Autonomous Claude review`, `Review objective and evidence`, `Evidence reuse and concise reporting`, and `Rule loading across continuations`. Inspect the actual requested diff/source yourself, finish the full initial scope before batch fixes, and resume this same owner for fix/impact confirmation. Preserve all 🔴, 🟡 and 🟢 Low findings (🟢 Info is not a finding) and missing evidence; review requests do not authorize source/test edits, stage, commit, push or merge. Follow the shared staged-baseline rule without requiring coordinator-built packets.
 
@@ -87,7 +204,7 @@ Default slice: 12 changed files and 3 necessary boundary files. An explicit narr
 ## Framework consultation contract
 
 Apply governance `Mandatory framework consultation`, `Phase ownership` and `Coordinator handshake`, including exceptions. React consultation is mandatory for state, Context, hooks/effects, forms, cache/query and API-to-render behavior. Nest consultation is mandatory for controller/service/DI, DTO, guard/pipe/filter, exceptions and API producer/serialization behavior. Both may be required. File extensions alone do not trigger either; non-user-facing changes need an evidenced NOT_APPLICABLE reason; visible copy/styling still requires UI/UX checks and matched consultation.
-Use actual permitted Agent calls with role model/effort and review-only restrictions. Batch independent calls when supported; use foreground or completion notifications without status polling. A missing run_in_background parameter does not make Agent unavailable. If direct invocation is unavailable, return SPECIALIST_REQUEST to the coordinator. Await actual results before judgment; no waiting agents, tool expansion or automatic layer chain.
+This role has no Agent tool: obtain every consultation through the coordinator. Return SPECIALIST_REQUEST in the governance `Coordinator handshake` format, batching the independent React/Nest questions once per phase and unchanged evidence set, and let the coordinator launch each consultant with its own role model/effort and review-only restrictions. Resume on the returned original answers and IDs, and await them before judgment; the coordinator relays them without status polling, waiting agents, tool expansion or an automatic layer chain.
 Retain actual IDs/original answers, source/phase, adoption/rejection reasons and unresolved obligations as USED / NOT_APPLICABLE / PENDING / UNAVAILABLE. Reuse unchanged same-owner evidence; implementation-phase advice does not replace first-pass L2 consultation. Missing tools/results remain pending with the precise missing capability. Other security/data/QA consultations answer concrete unresolved questions under their existing routing rules.
 
 ## Boundary checks

@@ -257,13 +257,24 @@ class ClaudeReviewExecutionBoundaryTests(unittest.TestCase):
         self.assertNotIn("running targeted E2E commands\n", e2e)
         self.assertNotIn("explicit user request to verify or add Playwright", e2e)
 
-    def test_reviewer_no_execution_rule_is_text_only_not_a_frontmatter_block(self):
-        # git読取を残す必要があり、frontmatterでのBashパターン制限は未検証のため、技術的強制はしていないことを固定する
+    def test_read_only_roles_are_enforced_by_frontmatter_and_authoring_qa_roles_stay_unrestricted(self):
+        # 読取専用レビュー担当は設定で編集/書込を除き、Bashは読取許可リストhookだけで通す。
+        # 規則文は残す(test_every_claude_review_role_states_the_reviewer_no_execution_rule)が、強制は設定側で担保する。
+        enforced = ("adviser", "code-quality-reviewer", "sec-arch", "data-platform", "nestjs-backend", "react-ui-flow", "reviewer")
+        unrestricted = ("test-qa", "e2e-qa", "hq-coder")
         for profile in (".claude", ".claude-company"):
-            for role in ("test-qa", "e2e-qa", "code-quality-reviewer", "adviser", "reviewer"):
-                with self.subTest(profile=profile, role=role):
+            for role in enforced:
+                with self.subTest(profile=profile, role=role, kind="enforced"):
+                    front = read(f"{profile}/agents/{role}.md").split("---", 2)[1]
+                    self.assertRegex(front, r"(?m)^disallowedTools: Edit, Write, NotebookEdit$")
+                    self.assertIn("PreToolUse:", front)
+                    self.assertRegex(front, r'(?m)^    - matcher: "Bash"$')
+                    self.assertIn("exit 2", front)
+            for role in unrestricted:
+                with self.subTest(profile=profile, role=role, kind="unrestricted"):
                     front = read(f"{profile}/agents/{role}.md").split("---", 2)[1]
                     self.assertNotIn("disallowedTools", front)
+                    self.assertNotIn("PreToolUse", front)
 
 if __name__ == "__main__":
     unittest.main()
