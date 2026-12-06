@@ -37,6 +37,9 @@
 React/Nestの例は、対応する実ソースと実相談を使います。
 小さな模擬関数だけで、フレームワークの品質を代表させません。
 
+担当を呼ぶ合図を変えるときは、その合図を引用しただけの依頼も対にします。
+両方の実行記録を見て、必要なときだけ担当が起動したかを確かめます。 [週報の依頼と引用](../tests/agent-routing-smoke.md#週報の依頼と引用)・[pstackの評価手順](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/poteto-mode/playbooks/eval.md)
+
 期待値と採点資料はレビュー依頼に含めません。
 実装者の結論も渡さず、要件・差分・規則を渡します。
 比較する設定版以外は、同じ対象、依頼、モデル、effort、CLI、権限を使います。
