@@ -50,7 +50,14 @@ class PreloadTests(unittest.TestCase):
             write = subprocess.run(command + ["--write"], capture_output=True, text=True)
             self.assertEqual(write.returncode, 0, write.stderr)
             self.assertEqual(preloads.sync(root), [])
-            self.assertEqual(len(list(root.glob(".agents/skills/*/SKILL.md"))), 3)
+            codex_skills = {path.parent.name for path in root.glob(".agents/skills/*/SKILL.md")}
+            self.assertEqual(codex_skills, {
+                "engineering-review-core", "engineering-principles",
+                "engineering-react-rules", "engineering-nest-rules",
+            })
+            governance = (root / ".claude" / preloads.SOURCES["governance"]).read_text()
+            objective = preloads.section(governance, "Review objective and evidence")
+            self.assertIn(objective, (root / ".agents/skills/engineering-principles/SKILL.md").read_text())
         for path, before in active.items():
             self.assertEqual(path.read_bytes(), before, str(path))
 
@@ -68,6 +75,22 @@ class PreloadTests(unittest.TestCase):
                 for title in titles:
                     self.assertIn(preloads.section(data.decode(), title), rendered)
         self.assertIn("Never run Bash/git merely", preloads.render(ROOT, "engineering-nest-rules"))
+
+    def test_codex_combined_core_and_principles_fallback_share_the_same_sections(self):
+        core = preloads.render(ROOT, "engineering-review-core", "codex")
+        fallback = preloads.render(ROOT, "engineering-principles", "codex")
+        header = fallback.split("---", 2)[1]
+        self.assertIn("missing from the verified Codex engineering-review-core", header)
+        governance = (ROOT / ".claude" / preloads.SOURCES["governance"]).read_text()
+        intake = preloads.section(governance, "Conditional rule intake")
+        self.assertIn("Open `engineering-principles` only for missing sections.", intake)
+        for source, titles in preloads.SECTIONS[preloads.PRINCIPLES].items():
+            original = (ROOT / ".claude" / preloads.SOURCES[source]).read_text()
+            for title in titles:
+                with self.subTest(section=title):
+                    excerpt = preloads.section(original, title)
+                    self.assertEqual(core.count(excerpt), 1)
+                    self.assertEqual(fallback.count(excerpt), 1)
 
     def test_claude_partition_preserves_complete_originals_and_universal_rules(self):
         core = preloads.render(ROOT, "engineering-review-core")
@@ -203,7 +226,7 @@ class PreloadTests(unittest.TestCase):
     def test_checked_in_skills_and_role_references_are_current(self):
         self.assertEqual(preloads.sync(ROOT), [])
         for profile in preloads.PROFILES:
-            roles = preloads.agent_files(ROOT, profile)
+            roles = [role for role in preloads.agent_files(ROOT, profile) if role.stem != "report-reviewer"]
             self.assertTrue(roles)
             for role in roles:
                 header = role.read_text().split("---", 2)[1]
@@ -234,6 +257,14 @@ class PreloadTests(unittest.TestCase):
         react = (ROOT / ".claude/skills/engineering-react-rules/SKILL.md").read_text()
         self.assertIn("### Required Check", react)
 
+    def test_report_reviewer_does_not_preload_engineering_skills(self):
+        for profile in preloads.PROFILES:
+            role = ROOT / profile / "agents/report-reviewer.md"
+            header = role.read_text().split("---", 2)[1]
+            self.assertRegex(header, r"(?m)^name: report-reviewer$", str(role))
+            skills = re.search(r"(?ms)^skills:(.*?)(?=^[\w-]+:|\Z)", header)
+            self.assertNotRegex(skills[1] if skills else "", r"\bengineering-[\w-]+", str(role))
+
     def test_workflow_supplies_source_identity_once_and_preserves_resumes(self):
         workflow = (ROOT / ".codex/workflows/claude-review.yml").read_text()
         ownership = workflow.split("\nownership:\n", 1)[1].split("\nclaude_cli:\n", 1)[0]
@@ -258,7 +289,6 @@ class PreloadTests(unittest.TestCase):
         self.assertEqual(preloads.render(ROOT, name).count(source), 1)
         self.assertNotIn("### XREV-1", preloads.render(ROOT, "engineering-review-core"))
         self.assertNotIn(name, preloads.CODEX_SECTIONS)
-        self.assertFalse((ROOT / ".agents/skills" / name).exists())
         reviewers = {"test-qa", "e2e-qa", "code-quality-reviewer", "adviser"}
         for profile in preloads.PROFILES:
             installed = (ROOT / profile / "skills" / name / "SKILL.md").read_text()
@@ -267,6 +297,28 @@ class PreloadTests(unittest.TestCase):
                 header = role.read_text().split("---", 2)[1]
                 self.assertEqual(role.stem in reviewers,
                                  re.search(rf"(?m)^  - {name}$", header) is not None, f"{profile}/{role.stem}")
+
+    def test_codex_lenses_fallback_points_to_the_sections_in_the_combined_core(self):
+        name = "engineering-review-lenses"
+        fallback = (ROOT / ".agents/skills" / name / "SKILL.md").read_text()
+        header = fallback.split("---", 2)[1]
+        roles = {role.stem for role in preloads.agent_files(ROOT, ".claude")}
+        named_roles = roles.intersection(re.findall(r"[\w-]+", header))
+        self.assertEqual(named_roles, {"test-qa", "e2e-qa", "code-quality-reviewer", "adviser"})
+        self.assertIn("verified engineering-review-core", header)
+        core = preloads.render(ROOT, "engineering-review-core", "codex")
+        for profile in preloads.PROFILES:
+            path = f"{profile}/{preloads.SOURCES['governance']}"
+            self.assertIn(f"`{path}`", fallback)
+            original = (ROOT / path).read_text()
+            for title in preloads.SECTIONS[name]["governance"]:
+                with self.subTest(profile=profile, title=title):
+                    self.assertIn(f"`{title}`", fallback)
+                    self.assertNotIn(f"### {title}", fallback)
+                    section = preloads.section(original, title)
+                    body = section.split("\n", 1)[1].strip()
+                    self.assertNotIn(body, fallback)
+                    self.assertEqual(core.count(section), 1)
 
     def test_existing_setup_links_skills_for_both_profiles(self):
         with tempfile.TemporaryDirectory(prefix="preload setup ") as folder:

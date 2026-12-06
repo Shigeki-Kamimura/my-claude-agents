@@ -11,7 +11,7 @@ Exact excerpts: follow the verified `engineering-review-core` delivery contract 
 
 
 Source: `.claude/knowledge/engineering-governance.md` (company: `.claude-company/knowledge/engineering-governance.md`)
-SHA-256: `68fc51a6d829c9c36a07818c3cc04b15ebc54d3aa4f8787b3fadf5a41c5bad22`
+SHA-256: `eed50ebe72261b309214b778ce460554df9e724cbea4366e81c6f98039acca46`
 Included sections: Review objective and evidence
 
 
@@ -23,6 +23,9 @@ Judge requirements, changed behavior and mandatory rules. Reading volume, findin
 - Map required originals/exceptions, normal/fail paths, counterevidence and consultations to it. Count only actually delivered complete ranges as read; a request, heading, hash or command is not reading evidence. Reuse one retained copy after identity verification. Preserve independent first readings, explicit whole-file rules and applicable QA/E2E/React/Nest duties.
 - Expand for a named acceptance, mandatory clause or evidenced contradiction whose answer can change judgment. Consultants own their question and dependencies, not the whole PR or another layer's adequacy audit. Request the precise missing fact. Optional new contracts are not required fixes/gates without an applicable obligation. Retain genuine dependent uncertainty; recover necessary evidence without routine approval requests.
 - Ground findings in reachable conditions, filters/pagination, counterevidence and consequence. Rule violations need their clause/exception, not an invented crash. Separate introduced/pre-existing defects and explain impact on current acceptance/approval or separate ownership. Reconcile disposition with the native verdict. Reclassification needs an evidence/requirement/scope rationale, not an inherited label; preserve all open IDs and owner-confirmed closure.
+- For ordinary single-reviewer CR (`cr:`) only, apply each check when its condition holds.
+  - If the design rationale could change a finding, look for the commit or PR that introduced or revised the decision. Cite the recorded reason, label any inference, and mark the reason unknown if the available record gives none. Judge present behavior against current requirements.
+  - If the change affects when an agent is invoked, use existing tests or run records to check a request that should invoke it and a similar request that should not. For a prefix, compare a direct request with one that only quotes the same prefix. Distinguish an expected result from an observed run.
 - QA/E2E assess whether assertions distinguish defective/repaired behavior, retain normal controls, and state mock exclusions. A mocked child does not cover its real failure. Request a targeted before/after comparison only when diagnostically useful and authorized; unrun comparisons remain reasoning/UNCONFIRMED. Narrow handoffs to missing assertions or fixture/runtime facts and decision impact, each with an XREV-1 HND-1 weight; a gap evidenced by source is an owned finding, not a handoff. Keep own dependent gaps local, other-layer work pending, and all native fields/stricter workflow gates; do not repeat full audits or claim merge approval.
 - Compare matched known-defect, normal and hold cases using pre-fixed hidden expectations, real runs and independent assessments. Supplied known findings test retention, not new discovery. Evaluate misses, unsupported findings, scope errors, mandatory completion and verdict reasoning; count every parent/reviewer/consultant and elapsed time. Missing/unmatched/unrun evidence is inconclusive. Static tests or savings cannot offset quality failure. This is separately authorized validation, not an automatic new PR gate.
 

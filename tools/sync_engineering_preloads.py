@@ -66,6 +66,7 @@ CODEX_SECTIONS = {
         ),
         "human": HUMAN_PRINCIPLES,
     },
+    PRINCIPLES: SECTIONS[PRINCIPLES],
     "engineering-react-rules": SECTIONS["engineering-react-rules"],
     "engineering-nest-rules": SECTIONS["engineering-nest-rules"],
 }
@@ -112,6 +113,8 @@ def render(root: Path, name: str, platform: str = "claude") -> str:
     description = DESCRIPTIONS[name]
     if platform == "codex" and name == "engineering-review-core":
         description = "Shared engineering principles, execution boundaries and evidence rules for Codex implementation/review roles."
+    elif platform == "codex" and name == PRINCIPLES:
+        description = "Use only for review objectives or human principles missing from the verified Codex engineering-review-core."
     identity_tools = (
         "Never run Bash/git merely to validate these rules."
         if platform == "claude" else

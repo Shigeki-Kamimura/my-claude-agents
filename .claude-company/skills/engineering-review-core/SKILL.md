@@ -17,7 +17,7 @@ Complete delivered sections satisfy first-entry reading. Reuse only complete, re
 
 
 Source: `.claude/knowledge/engineering-governance.md` (company: `.claude-company/knowledge/engineering-governance.md`)
-SHA-256: `68fc51a6d829c9c36a07818c3cc04b15ebc54d3aa4f8787b3fadf5a41c5bad22`
+SHA-256: `eed50ebe72261b309214b778ce460554df9e724cbea4366e81c6f98039acca46`
 Included sections: Core rules for Claude preload, Claude role-scoped intake, Pinned source and reconciliation, User-directed execution permissions, Shared evidence and reporting, Conditional UI rule intake
 
 
