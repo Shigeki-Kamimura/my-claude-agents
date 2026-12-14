@@ -1,7 +1,7 @@
 name = "pcr-reviewer"
 description = "Independent read-only Codex PCR discovery for one assigned CR-A, CR-B or CR-C slot."
-model = "gpt-6.2-sol"
-model_reasoning_effort = "max"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 
 developer_instructions = """

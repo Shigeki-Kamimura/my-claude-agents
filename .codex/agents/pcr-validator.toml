@@ -1,7 +1,7 @@
 name = "pcr-validator"
 description = "Read-only Codex PCR validation of all supplied findings and named gaps in mandatory coverage."
-model = "gpt-6.2-astra"
-model_reasoning_effort = "xhigh"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 
 developer_instructions = """

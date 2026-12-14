@@ -123,14 +123,15 @@ An explicit leading `re:` in the user message delegates weekly report and stand-
 
 Default strategy:
 - main coordinator -> GPT-6.2 Sol / high
-- req-pl -> GPT-6.2 Astra / high
-- hq-coder -> GPT-6.2 Sol / high
+- req-pl -> GPT-6.3 Astra / high
+- hq-coder -> GPT-6.3 Astra / high
 - review-planner -> GPT-6 Luna / medium
-- code-quality-reviewer -> GPT-6.2 Sol / high
-- pcr-reviewer -> GPT-6.2 Sol / max
-- pcr-validator -> GPT-6.2 Astra / xhigh
+- code-quality-reviewer -> GPT-6.3 Astra / high
+- pcr-reviewer -> GPT-6.3 Astra / high
+- pcr-validator -> GPT-6.3 Astra / high
 - ci-reviewer -> GPT-6.1 Terra / high (requires Codex CLI >= 0.159.0)
-- adviser -> GPT-6.2 Astra / high
+- adviser -> GPT-6.3 Astra / xhigh
+- report-reviewer -> GPT-6.3 Astra / high
 - reviewer -> GPT-6.2 Sol / high
 - test-qa -> GPT-6.2 Sol / high
 - e2e-qa -> GPT-6.2 Sol / high
@@ -144,8 +145,8 @@ Default strategy:
 In ordinary reviews, record the role, runtime model and matching native invocation or response ID once in the existing review result or `Specialist Usage`. On first use after a sync, note a difference from `installed_model` if the matching manifest is available. A source TOML, installed override, requested model or parent model is configuration evidence only. When native evidence does not identify the reviewer's model, record `unknown` and why. Reuse the normal invocation without starting an extra review.
 
 Reasoning:
-- Use GPT-6.2 Sol for implementation and high-value review.
-- Use GPT-6.2 Astra for requirement planning (`req-pl`), first-pass L2 boundary review (`adviser`), and bounded Codex PCR validation.
+- Parent-owned HQ uses the active session model. The hq-coder allocation applies to a separate worker.
+- Use GPT-6.3 Astra for report review, requirement planning, HQ workers, CR, PCR and adviser.
 - Keep routing and narrow React/Vue checks on Luna when the task boundary is explicit.
 - Escalate only the unresolved decision, never an entire PR, task, or repository.
 - Model choice follows task complexity and decision cost, not project name, workflow stage, or diff size.

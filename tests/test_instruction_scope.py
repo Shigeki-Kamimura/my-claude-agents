@@ -89,6 +89,19 @@ class InstructionScopeTests(unittest.TestCase):
         self.assertNotIn("main coordinator -> GPT-6 Luna", allocation)
         self.assertNotIn("primary coordinator on GPT-6 Luna", config)
 
+    def test_astra_role_allocations(self):
+        import tomllib
+
+        allocation = section(read(".codex/AGENTS.md"), "## Model Allocation")
+        for name in ("report-reviewer", "req-pl", "adviser", "hq-coder",
+                     "code-quality-reviewer", "pcr-reviewer", "pcr-validator"):
+            with self.subTest(name=name):
+                role = tomllib.loads(read(f".codex/agents/{name}.toml"))
+                effort = "xhigh" if name == "adviser" else "high"
+                self.assertEqual(role["model"], "gpt-6.3-astra")
+                self.assertEqual(role["model_reasoning_effort"], effort)
+                self.assertIn(f"- {name} -> GPT-6.3 Astra / {effort}\n", allocation)
+
     def test_claude_profiles_keep_shared_guidance_and_guards(self):
         personal = read(".claude/CLAUDE.md")
         company = read(".claude-company/CLAUDE.md")
@@ -126,8 +139,10 @@ class InstructionScopeTests(unittest.TestCase):
 
         codex_cr = tomllib.loads(read(".codex/agents/code-quality-reviewer.toml"))
         codex_adv = tomllib.loads(read(".codex/agents/adviser.toml"))
-        self.assertEqual(codex_cr["model"], "gpt-6.2-sol")
-        self.assertEqual(codex_adv["model"], "gpt-6.2-astra")
+        self.assertEqual(codex_cr["model"], "gpt-6.3-astra")
+        self.assertEqual(codex_cr["model_reasoning_effort"], "high")
+        self.assertEqual(codex_adv["model"], "gpt-6.3-astra")
+        self.assertEqual(codex_adv["model_reasoning_effort"], "xhigh")
         cr_batch = "Default batch: 10 changed implementation files, 2 immediate callers/callees, 3 targeted searches"
         adv_slice = "Default slice: 12 changed files and 3 necessary boundary files"
         planner_cap = "default max: 10 changed files for `cr`, 12 for `adviser`, 6 for `test-qa`/`e2e-qa`"

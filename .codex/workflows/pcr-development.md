@@ -28,8 +28,8 @@ Its preview controller rejects review-time source changes and does not implement
 ## 2. Implementation in parallel with a fixed PCR input
 
 The authorized implementation owner edits and runs planned verification. Codex PCR uses the
-three independent `pcr-reviewer` owners CR-A, CR-B and CR-C (GPT-6.2 Sol / max), then one
-`pcr-validator` (GPT-6.2 Astra / xhigh) for bounded validation under PCR-1
+three independent `pcr-reviewer` owners CR-A, CR-B and CR-C (GPT-6.3 Astra / high), then one
+`pcr-validator` (GPT-6.3 Astra / high) for bounded validation under PCR-1
 (`.claude/knowledge/parallel-cr-review.md`, company equivalent when selected).
 Keep configured models/effort and read-only review permissions. Missing actual owners/tools are BLOCKED.
 

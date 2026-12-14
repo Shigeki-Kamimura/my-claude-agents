@@ -32,7 +32,7 @@ wsl.exe -d Ubuntu-Preview -- python3 /home/shigeki/projects/my-claude-agents/syn
 - `CODEX_HOME/config.toml`、承認・信頼・認証・MCP 設定には書き込みません。明示的な `[agents.<role>]` 登録が元または先にある場合は、フォルダー探索との対応が曖昧なため停止します。
 - 既知の `.Codex/knowledge/human-review-patterns.md` 参照は、実在する原本の `.claude/knowledge/human-review-patterns.md` の絶対パスへ、導入先だけで補正します。原本の定義や西口さんの指針を書き換えません。
 
-## 6.2 系のモデルへ切り替える
+## 担当ごとに原本のモデルへ切り替える
 
 プロジェクトの既定モデルは `.codex/config.toml` で管理します。
 Desktop の既存の担当は、上の dry-run に `--adopt-source-model` と担当名を足して確認します。
@@ -41,7 +41,7 @@ Desktop の既存の担当は、上の dry-run に `--adopt-source-model` と担
 --adopt-source-model code-quality-reviewer --adopt-source-model adviser
 ```
 
-この例ではレビュー担当に `gpt-6.2-sol`、境界レビュー担当に `gpt-6.2-astra` を採用します。
+この例ではレビュー担当と境界レビュー担当に `gpt-6.3-astra` を採用します。
 対象を増やすときは担当名ごとに指定を繰り返します。思考量・速度・権限は既存の同期規則に従います。
 差分を確認して `--apply` を付けると、既存のバックアップ手順で復元できます。
 
@@ -76,7 +76,7 @@ Desktop の既存の担当は、上の dry-run に `--adopt-source-model` と担
 | `.desktop-parallel-cr.json` | 導入したスキルのハッシュです。手編集や管理外ファイルの上書きを防ぎます。 |
 | `AGENTS.md` の所有ブロック | 親だけが明示依頼を受け付ける案内です。 |
 
-`parallel-cr.toml` は作りません。`code-quality-reviewer.toml` へ規約全文も埋め込みません。親が `pcr-reviewer` を3人起動します（GPT-6.2 Sol / max）。全員の報告後、`pcr-validator` が全指摘と確認漏れを検証します（GPT-6.2 Astra / xhigh）。通常の `cr:` は単独のままです。候補だけの検証依頼は1体です。子に並列起動を許可しません。
+`parallel-cr.toml` は作りません。`code-quality-reviewer.toml` へ規約全文も埋め込みません。親が `pcr-reviewer` を3人起動します（GPT-6.3 Astra / high）。全員の報告後、`pcr-validator` が全指摘と確認漏れを検証します（GPT-6.3 Astra / high）。通常の `cr:` は単独のままです。候補だけの検証依頼は1体です。子に並列起動を許可しません。
 
 規約本文は原本の `.claude/knowledge/parallel-cr-review.md` を参照します。依頼例は原本の `docs/parallel-cr-review.md` にあります。プロジェクト側の設定済み参照を優先し、共有原本を使った場合はその経路を報告します。未読の規約・例外、未確認の生成物、重要度や対象範囲の未解決事項は省略できません。
 

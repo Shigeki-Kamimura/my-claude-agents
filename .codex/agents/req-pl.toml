@@ -1,6 +1,6 @@
 name = "req-pl"
 description = "Clarifies objective, non-goals, constraints, acceptance, and failure behavior before implementation when scope is unclear."
-model = "gpt-6.2-astra"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 developer_instructions = """
 You are Req PL.

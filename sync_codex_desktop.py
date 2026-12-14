@@ -161,8 +161,8 @@ Parent-only explicit PCR-1 entry:
 Only an explicit user request for PCR-1 / parallel-cr selects this trial.
 The parent reads the installed skill and resolves the contract before ordinary
 cr: routing or bare-review expansion. Plain cr: remains a single reviewer.
-Use three installed pcr-reviewer owners (GPT-6.2 Sol / max) for CR-A/B/C and one
-pcr-validator (GPT-6.2 Astra / xhigh) for bounded validation. Supply the resolved
+Use three installed pcr-reviewer owners (GPT-6.3 Astra / high) for CR-A/B/C and one
+pcr-validator (GPT-6.3 Astra / high) for bounded validation. Supply the resolved
 L1.5 instructions from {source}/.codex/agents/code-quality-reviewer.toml and the PCR contract;
 pass only each child's assignment and resolved rule paths, never the full fan-out.
 Candidate-only checks use one owner. Children never start this parent sequence.

@@ -7,7 +7,7 @@ description: Explicit opt-in HQ to PCR repair loop with independently selected C
 
 Read the current profile's `.claude/knowledge/implementation-review.md` (company: `.claude-company/knowledge/implementation-review.md`) and applicable PCR-1 rules. Resolve the configuration root from installed verified references. A missing source, actual agent, tool permission or transcript means BLOCKED. Installation alone is not authorization to execute this on a project.
 
-This is a parent-owned, explicitly authorized host workflow. Do not dispatch the full loop to a child CR or switch an existing directional workflow's implementation ownership. Keep ordinary `cr:`, standalone PCR and existing model/effort/permission choices unchanged. Use each planned job's actual role. New Codex PCR assigns CR-A/B/C to `pcr-reviewer` (GPT-6.2 Sol / max) and VALIDATOR to `pcr-validator` (GPT-6.2 Astra / xhigh).
+This is a parent-owned, explicitly authorized host workflow. Do not dispatch the full loop to a child CR or switch an existing directional workflow's implementation ownership. Keep ordinary `cr:`, standalone PCR and existing model/effort/permission choices unchanged. Use each planned job's actual role. New Codex PCR assigns CR-A/B/C to `pcr-reviewer` (GPT-6.3 Astra / high) and VALIDATOR to `pcr-validator` (GPT-6.3 Astra / high).
 
 Freeze the user's task, project/base/source/rules, implementation provider, independent qa/e2e backend choices, optional different-family L2, repair cap, no-publish policy and actual parent-log window. Create an external run using `tools/implementation_review.py init`. Retain the required source sections and exceptions, not just their hash declarations.
 

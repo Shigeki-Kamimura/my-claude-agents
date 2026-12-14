@@ -25,8 +25,8 @@ PRが特定できない場合は、対象を確定するまで起動しません
 
 まずPRのbase/head、三点差分ならmerge-baseも固定してください。
 要件と規約の版、対象外、未コミット変更の扱いを記録してください。
-発見にはpcr-reviewer（GPT-6.2 Sol / max）を使います。
-検証にはpcr-validator（GPT-6.2 Astra / xhigh）を使います。
+発見にはpcr-reviewer（GPT-6.3 Astra / high）を使います。
+検証にはpcr-validator（GPT-6.3 Astra / high）を使います。
 GitHub Actionsのレビュー結果で代用しないでください。
 
 私が許可するのは、次の4担当による読み取り専用の確認です。

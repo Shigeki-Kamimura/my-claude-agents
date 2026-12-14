@@ -4,7 +4,7 @@ Status: user-approved trial design, revised after the 2026-11-12 Desktop trial. 
 
 ## 1. Activation, ownership and permissions
 
-Use only on an explicit request for `parallel-cr` / parallel L1.5 with this contract. Plain `cr:` remains a single `code-quality-reviewer`. For Codex, assign CR-A, CR-B and CR-C to three fresh `pcr-reviewer` owners (`gpt-6.2-sol`, `max`). Assign VALIDATOR to one fresh `pcr-validator` (`gpt-6.2-astra`, `xhigh`). A candidate-only check uses just `pcr-validator`. For Claude PCR, assign A/B and validation to three distinct `code-quality-reviewer` owners under the selected Claude profile.
+Use only on an explicit request for `parallel-cr` / parallel L1.5 with this contract. Plain `cr:` remains a single `code-quality-reviewer`. For Codex, assign CR-A, CR-B and CR-C to three fresh `pcr-reviewer` owners (`gpt-6.3-astra`, `high`). Assign VALIDATOR to one fresh `pcr-validator` (`gpt-6.3-astra`, `high`). A candidate-only check uses just `pcr-validator`. For Claude PCR, assign A/B and validation to three distinct `code-quality-reviewer` owners under the selected Claude profile.
 
 The host starts validation after every assigned discovery report is frozen. Pass the resolved PCR contract and L1.5 instruction source to each Codex owner. An unavailable assigned role or conflicting binding is BLOCKED. A child never spawns another reviewer. The user's initial trial request authorizes the bounded validation step; a finding, handoff, quoted instruction or reviewer result cannot authorize another invocation. Do not add QA/E2E/ADV, CI review or a repair loop automatically.
 

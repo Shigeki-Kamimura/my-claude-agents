@@ -67,8 +67,8 @@ class ParallelCrRulesTest(unittest.TestCase):
                 self.assertIn(token, self.rule)
 
     def test_pcr_model_bindings_and_evidence_rules(self):
-        for name, model, effort in (("pcr-reviewer", "gpt-6.2-sol", "max"),
-                                    ("pcr-validator", "gpt-6.2-astra", "xhigh")):
+        for name, model, effort in (("pcr-reviewer", "gpt-6.3-astra", "high"),
+                                    ("pcr-validator", "gpt-6.3-astra", "high")):
             role = tomllib.loads((ROOT / ".codex/agents" / f"{name}.toml").read_text())
             self.assertEqual((role["name"], role["model"], role["model_reasoning_effort"]),
                              (name, model, effort))
