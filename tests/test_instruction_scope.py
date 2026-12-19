@@ -165,6 +165,43 @@ class InstructionScopeTests(unittest.TestCase):
             self.assertNotIn("## 決定事項、ToDo、保留を分ける", role)
             self.assertNotIn("朝会議事録の手本", role)
 
+    def test_review_findings_keep_related_evidence_across_profiles(self):
+        import tomllib
+
+        for path in (".codex/AGENTS.md", ".claude/CLAUDE.md", ".claude-company/CLAUDE.md"):
+            with self.subTest(parent=path):
+                self.assertIn("根拠のある指摘は差し戻し後も残します", read(path))
+                if path.startswith(".claude"):
+                    self.assertIn("短い本文も原稿として扱います", read(path))
+
+        heading = "## 指摘を返す前に原稿と照合する"
+        checks = {
+            "report-reviewer": (
+                "内訳に足しません", "新しい事実", "同じ不足の言い換え",
+                "待ちの理由", "所要時間の見積もり", "提出時刻を決めた根拠",
+            ),
+            "minutes-reviewer": (
+                "期限欄が「要確認」なら、その表記を残します", "他の欄にも情報がないときだけ",
+                "方針が複数欄", "ToDoの表", "合意が明記されたか",
+                "案を繰り返しても合意にはなりません", "省くかは任意",
+                "その提案を引いて何と何を比べるか", "今回新たに合意したことだけを残します",
+                "既定の方針の再確認", "決定欄を省けるときも、この区別を示します",
+                "総数と内訳を保ち、何を1件と数えるかと区別します", "総数が書かれていれば",
+                "残件数どうしを比べ", "総数と残件数を取り違えて「一致」と書きません",
+                "独自の進捗や残件があれば残します", "実測値と測った条件",
+            ),
+        }
+        for name, evidence in checks.items():
+            codex = tomllib.loads(read(f".codex/agents/{name}.toml"))
+            contract = section(codex["developer_instructions"], heading).strip()
+            for phrase in (*evidence, "誤りと漏れだけを直します", "修正後の指摘をすべて返します"):
+                with self.subTest(name=name, phrase=phrase):
+                    self.assertIn(phrase, contract)
+            for profile in (".claude", ".claude-company"):
+                with self.subTest(name=name, profile=profile):
+                    role = read(f"{profile}/agents/{name}.md")
+                    self.assertEqual(section(role, heading).strip(), contract)
+
     def test_re_routes_by_target_and_ignores_quoted_requests(self):
         for path in (".codex/AGENTS.md", ".claude/CLAUDE.md", ".claude-company/CLAUDE.md"):
             with self.subTest(path=path):
