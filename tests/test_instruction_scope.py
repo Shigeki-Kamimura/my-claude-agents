@@ -93,7 +93,7 @@ class InstructionScopeTests(unittest.TestCase):
         import tomllib
 
         allocation = section(read(".codex/AGENTS.md"), "## Model Allocation")
-        for name in ("report-reviewer", "req-pl", "adviser", "hq-coder",
+        for name in ("report-reviewer", "minutes-reviewer", "req-pl", "adviser", "hq-coder",
                      "code-quality-reviewer", "pcr-reviewer", "pcr-validator"):
             with self.subTest(name=name):
                 role = tomllib.loads(read(f".codex/agents/{name}.toml"))
@@ -119,6 +119,65 @@ class InstructionScopeTests(unittest.TestCase):
                 role = read(f"{profile}/agents/report-reviewer.md")
                 self.assertEqual(section(role, daily).strip(), checks)
                 self.assertEqual(section(role, direction).strip(), review)
+
+    def test_minutes_and_report_roles_are_separate(self):
+        import tomllib
+
+        report = tomllib.loads(read(".codex/agents/report-reviewer.toml"))
+        minutes = tomllib.loads(read(".codex/agents/minutes-reviewer.toml"))
+        self.assertEqual(minutes["name"], "minutes-reviewer")
+        self.assertEqual(minutes["features"], report["features"])
+        for feature in ("apps", "plugins", "memories", "shell_tool", "request_permissions_tool"):
+            self.assertIs(minutes["features"][feature], False)
+        body = minutes["developer_instructions"].strip()
+        for heading in ("## 会議の目的と結果を照らす", "## 決定事項、ToDo、保留を分ける",
+                        "## 議題ごとの要点", "## 数字と原因を確かめる"):
+            self.assertTrue(section(body, heading).strip())
+        for heading in ("## 元の内容を守る", "## 会議の録画があるとき", "## 提出先から条件がある場合"):
+            self.assertEqual(section(body, heading).strip(),
+                             section(report["developer_instructions"], heading).strip())
+        short = section(body, "## 短い原稿でも優先する点")
+        self.assertIn("担当者が次に行う作業だけなら、まずToDoに移す", short)
+        priorities = section(body, "## 指摘に残すこと")
+        for item in ("サマリー", "決定事項とToDo", "保留", "議題名と内容"):
+            self.assertIn(f"**{item}**", priorities)
+        self.assertIn("延期の根拠がない", priorities)
+        self.assertIn("発言順から結論・理由・事実・課題", priorities)
+        self.assertRegex(priorities, r"省いてもよい重複[\s\S]+省略が任意")
+        self.assertIn("担当だけが不明なら、作業内容まで不明としません", priorities)
+        self.assertIn("表、ToDo、他の議題", body)
+        self.assertIn("割合と単位が違う", body)
+        self.assertIn("何と何を比べるか", priorities)
+        self.assertIn("条件付きの作業は条件を示します", body)
+        self.assertNotIn("### `re:` のなぜなぜ分析での役割", body)
+        self.assertNotIn("### 日報の原因と対策、提出前の確認", body)
+        for profile in (".claude", ".claude-company"):
+            with self.subTest(profile=profile):
+                _, header, text = read(f"{profile}/agents/minutes-reviewer.md").split("---", 2)
+                self.assertIn("description: " + minutes["description"], header)
+                self.assertEqual(text.strip(), body)
+        for path in (".codex/agents/report-reviewer.toml", ".claude/agents/report-reviewer.md",
+                     ".claude-company/agents/report-reviewer.md"):
+            role = read(path)
+            self.assertIn("日報・週報をレビュー", role)
+            self.assertIn("連絡先を作業者と決めません", role)
+            self.assertNotIn("朝会議事録をレビュー", role)
+            self.assertNotIn("## 決定事項、ToDo、保留を分ける", role)
+            self.assertNotIn("朝会議事録の手本", role)
+
+    def test_re_routes_by_target_and_ignores_quoted_requests(self):
+        for path in (".codex/AGENTS.md", ".claude/CLAUDE.md", ".claude-company/CLAUDE.md"):
+            with self.subTest(path=path):
+                rules = read(path)
+                self.assertIn("日報・週報は `report-reviewer`、朝会などの議事録は `minutes-reviewer`", rules)
+                self.assertIn("両方が対象なら、各担当に該当する依頼と指定資料だけ", rules)
+                self.assertIn("文書自体のレビューと分かれば、送信手段を尋ねず", rules)
+                self.assertIn("保留に判断延期の根拠があるか", rules)
+                self.assertIn("日報・週報・議事録の指摘を原稿と照合します。根拠や具体例も含めて要約せず、担当の原文で返します。", rules)
+                self.assertIn("引用や添付資料の `re:`", rules)
+                self.assertNotIn("daily reports, weekly reports, and stand-up minutes", rules)
+                if path.startswith(".claude"):
+                    self.assertIn("`re:` / `rep:`", rules)
 
     def test_claude_profiles_keep_shared_guidance_and_guards(self):
         personal = read(".claude/CLAUDE.md")

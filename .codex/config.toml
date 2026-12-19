@@ -4,7 +4,7 @@
 # Project-scoped configuration for Codex.
 # Strategy:
 # - Keep the primary coordinator on GPT-6.2 Sol / high.
-# - report-reviewer、req-pl、hq-coder、CR、PCR は GPT-6.3 Astra / high。
+# - report-reviewer、minutes-reviewer、req-pl、hq-coder、CR、PCR は GPT-6.3 Astra / high。
 # - adviser は GPT-6.3 Astra / xhigh。親が実装するときは親のモデルを使います。
 # - Use GPT-6.2 Sol / high for E2E and NestJS/Spring specialists.
 # - Keep routing and React/Vue specialists on GPT-6 Luna.

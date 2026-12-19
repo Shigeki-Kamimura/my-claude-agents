@@ -226,7 +226,8 @@ class PreloadTests(unittest.TestCase):
     def test_checked_in_skills_and_role_references_are_current(self):
         self.assertEqual(preloads.sync(ROOT), [])
         for profile in preloads.PROFILES:
-            roles = [role for role in preloads.agent_files(ROOT, profile) if role.stem != "report-reviewer"]
+            roles = [role for role in preloads.agent_files(ROOT, profile)
+                     if role.stem not in ("report-reviewer", "minutes-reviewer")]
             self.assertTrue(roles)
             for role in roles:
                 header = role.read_text().split("---", 2)[1]
@@ -257,13 +258,16 @@ class PreloadTests(unittest.TestCase):
         react = (ROOT / ".claude/skills/engineering-react-rules/SKILL.md").read_text()
         self.assertIn("### Required Check", react)
 
-    def test_report_reviewer_does_not_preload_engineering_skills(self):
+    def test_editorial_roles_only_read_without_engineering_skills(self):
         for profile in preloads.PROFILES:
-            role = ROOT / profile / "agents/report-reviewer.md"
-            header = role.read_text().split("---", 2)[1]
-            self.assertRegex(header, r"(?m)^name: report-reviewer$", str(role))
-            skills = re.search(r"(?ms)^skills:(.*?)(?=^[\w-]+:|\Z)", header)
-            self.assertNotRegex(skills[1] if skills else "", r"\bengineering-[\w-]+", str(role))
+            for name in ("report-reviewer", "minutes-reviewer"):
+                role = ROOT / profile / f"agents/{name}.md"
+                header = role.read_text().split("---", 2)[1]
+                self.assertRegex(header, rf"(?m)^name: {name}$", str(role))
+                self.assertRegex(header, r"(?m)^tools: Read$", str(role))
+                self.assertRegex(header, r"(?m)^model: inherit$", str(role))
+                skills = re.search(r"(?ms)^skills:(.*?)(?=^[\w-]+:|\Z)", header)
+                self.assertNotRegex(skills[1] if skills else "", r"\bengineering-[\w-]+", str(role))
 
     def test_workflow_supplies_source_identity_once_and_preserves_resumes(self):
         workflow = (ROOT / ".codex/workflows/claude-review.yml").read_text()
