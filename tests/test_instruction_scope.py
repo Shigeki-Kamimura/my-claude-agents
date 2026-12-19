@@ -102,6 +102,24 @@ class InstructionScopeTests(unittest.TestCase):
                 self.assertEqual(role["model_reasoning_effort"], effort)
                 self.assertIn(f"- {name} -> GPT-6.3 Astra / {effort}\n", allocation)
 
+    def test_report_reviewer_shares_daily_checks_and_direction(self):
+        import tomllib
+
+        codex = tomllib.loads(read(".codex/agents/report-reviewer.toml"))["developer_instructions"]
+        examples = read(".claude/knowledge/structured-reporting-examples.md")
+        daily = "### 日報の原因と対策、提出前の確認"
+        direction = "### `re:` のなぜなぜ分析での役割"
+        checks = section(examples, daily).strip()
+        self.assertTrue(checks)
+        self.assertEqual(section(codex, daily).strip(), checks)
+        review = section(codex, direction).strip()
+        self.assertTrue(review)
+        for profile in (".claude", ".claude-company"):
+            with self.subTest(profile=profile):
+                role = read(f"{profile}/agents/report-reviewer.md")
+                self.assertEqual(section(role, daily).strip(), checks)
+                self.assertEqual(section(role, direction).strip(), review)
+
     def test_claude_profiles_keep_shared_guidance_and_guards(self):
         personal = read(".claude/CLAUDE.md")
         company = read(".claude-company/CLAUDE.md")
