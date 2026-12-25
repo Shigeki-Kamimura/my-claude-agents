@@ -242,10 +242,15 @@ class ClaudeReviewExecutionBoundaryTests(unittest.TestCase):
                     self.assertIn(required, permissions)
             core = read(f"{profile}/skills/engineering-review-core/SKILL.md")
             self.assertIn("Reviewer no-execution rule", core)
+            for text in (permissions, core):
+                self.assertIn("Codex-coordinated, non-interactive and unidentified launches keep the no-execution rule unchanged", text)
             for role in review_roles:
                 with self.subTest(profile=profile, role=role):
                     text = read(f"{profile}/agents/{role}.md")
                     self.assertIn("Reviewer no-execution rule (governance `User-directed execution permissions`)", text)
+                    gated = role in ("adviser", "code-quality-reviewer", "reviewer", "sec-arch", "data-platform",
+                                     "react-ui-flow", "nestjs-backend")
+                    self.assertEqual(gated, "governance `Bounded confirmation exception`" in text)
                     self.assertRegex(text, r"(?s)Reviewer no-execution rule.*(?:typecheck|lint)")
                     self.assertRegex(text, r"directly or through (?:another agent|a consultant)")
                     self.assertIn("NOT_RUN", text)

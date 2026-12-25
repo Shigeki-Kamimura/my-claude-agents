@@ -121,8 +121,17 @@ DENIED = (
 
 
 def run_gate(raw):
+    # 起動元で結果が変わらないよう、Codex経由と同じ環境に固定する
     return subprocess.run([sys.executable, "-I", "-B", str(ROOT / "tools/read_only_bash_gate.py")],
-                          input=raw, capture_output=True, text=True)
+                          input=raw, capture_output=True, text=True, env=dict(os.environ, CODEX_CI="1"))
+
+
+def denial(result):
+    """拒否理由を返す。拒否でなければNone。"""
+    if not result.stdout:
+        return None
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    return output["permissionDecisionReason"] if output["permissionDecision"] == "deny" else None
 
 
 def event(command):
@@ -155,8 +164,9 @@ class GateDecisionTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNotNone(gate.check(command))
                 result = run_gate(event(command))
-                self.assertEqual(result.returncode, 2)
-                self.assertIn("実装担当へ返してください", result.stderr)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("実装担当へ返してください", denial(result))
+                self.assertLess(len(denial(result)), 400)
 
     def test_regex_metacharacters_by_quote_context(self):
         # patternに使う文字が、単引用符・二重引用符・引用符なしのどこで通るかを固定する
@@ -194,6 +204,115 @@ class GateDecisionTests(unittest.TestCase):
                            ("null command", json.dumps({"tool_input": {"command": None}}))):
             with self.subTest(case=label):
                 self.assertEqual(run_gate(raw).returncode, 2)
+
+
+DIRECT = {"CLAUDE_CODE_ENTRYPOINT": "claude-vscode"}
+PROCESSES = [["/bin/bash", "-c", "x"], ["/ext/native-binary/claude", "--output-format", "stream-json"], ["node", "server"]]
+RUN_OK = (
+    "npm --prefix backend test -- src/a.spec.ts", "npm --prefix backend run test -- src/a.spec.ts -t \"名前 (1)\"",
+    "npm --prefix backend run type-check", "npm --prefix backend run lint", "npm --prefix backend run build",
+    "npx --no-install vitest run src/a.test.tsx", "npx --no-install jest src/a.spec.ts src/b.spec.ts",
+    "npx --no-install tsc --noEmit", "npx --no-install tsc --noEmit -p backend/tsconfig.json",
+    "npx --no-install biome lint src/a.ts", "python3 -m unittest tests.test_a.CaseTests.test_b",
+    "python3 -m unittest tests/test_a.py", "python3 -m pytest tests/test_a.py::test_b", "pytest tests/test_a.py",
+)
+RUN_NG = (
+    # 全件・対象の曖昧な実行
+    "npm test", "npm --prefix backend test", "npm --prefix backend test --", "npm --prefix backend test -- src",
+    "npm --prefix backend test -- .", "npx --no-install jest", "npx --no-install vitest run", "npx --no-install vitest src/a.test.ts",
+    "pytest", "pytest tests", "python3 -m unittest", "python3 -m unittest discover", "npm --prefix root test -- a.spec.ts",
+    "npx --no-install jest a.spec.ts b.spec.ts c.spec.ts d.spec.ts e.spec.ts f.spec.ts",
+    # 書換・DB・公開・起動・E2E・取得
+    "npm --prefix backend run lint:fix", "npm --prefix backend run db:migrate", "npm --prefix bad run build", "npm --prefix bad run lint",
+    "npm --prefix e2e test -- tests/a.spec.ts", "npm --prefix backend run lint -- --write", "npm install", "npm ci", "npm publish",
+    "npm exec x", "npm --prefix backend start", "npm --prefix none run build", "npx tsc --noEmit", "npx --no-install tsc",
+    "npx --no-install tsc --noEmit --outDir x", "npx --no-install biome check --write src/a.ts", "npx --no-install biome lint",
+    "npx --no-install prisma migrate deploy", "npx --no-install playwright test a.spec.ts", "npx --yes jest a.spec.ts",
+    "npx --no-install jest --config=x a.spec.ts", "npx --no-install jest a.spec.ts -u", "pytest -p x tests/test_a.py",
+    "python3 -c 1", "python3 a.py", "python3 -m http.server", "python3 -m pip install x",
+    # 作業ツリー外とシェルの迂回
+    "npm --prefix ../other run build", "npm --prefix /tmp run build", "pytest ../tests/test_a.py", "pytest /tmp/test_a.py",
+    "npx --no-install tsc --noEmit -p ../tsconfig.json", "pytest tests/test_a.py; rm x", "pytest tests/test_a.py > x",
+    "pytest tests/test_a.py | cat", "pytest tests/test_a.py && git push", "pytest $(id)",
+)
+
+
+class BoundedRunTests(unittest.TestCase):
+    """直接依頼のレビューだけに確認実行を許し、回数と出力量を制限する。"""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.cwd, self.base = Path(temp.name, "work"), str(Path(temp.name, "slots"))
+        scripts = {
+            "backend": {"test": "node node_modules/jest/bin/jest.js", "type-check": "tsc --noEmit", "build": "nest build",
+                        "lint": "npm --prefix .. run lint", "lint:fix": "biome lint --write .", "db:migrate": "prisma migrate dev"},
+            "root": {"test": "turbo run test"}, "e2e": {"test": "npm run generate && playwright test"},
+            "bad": {"prebuild": "prisma migrate deploy", "build": "tsc", "lint": "eslint --fix ."},
+        }
+        for name, value in scripts.items():
+            (self.cwd / name).mkdir(parents=True)
+            (self.cwd / name / "package.json").write_text(json.dumps({"scripts": value}), encoding="utf-8")
+
+    def decide(self, command, env=DIRECT, processes=PROCESSES, agent="a", prompt="p", **extra):
+        return gate.decide({"session_id": "s", "agent_id": agent, "prompt_id": prompt, "cwd": str(self.cwd),
+                            "tool_input": {"command": command, **extra}}, env, processes, self.base)
+
+    def test_targeted_checks_are_rewritten_with_output_and_time_limits(self):
+        for number, command in enumerate(RUN_OK):
+            with self.subTest(command=command):
+                reason, updated = self.decide(command, agent=str(number), description="d")
+                self.assertIsNone(reason)
+                self.assertEqual(updated, {"command": "set -o pipefail; " + command + " 2>&1 | tail -c 10000",
+                                           "description": "d", "timeout": 300000})
+
+    def test_broad_mutating_or_escaping_runs_are_denied_without_using_the_budget(self):
+        for command in RUN_NG:
+            with self.subTest(command=command):
+                reason, updated = self.decide(command)
+                self.assertTrue(reason)
+                self.assertIsNone(updated)
+        self.assertFalse(Path(self.base).exists())
+
+    def test_codex_non_interactive_and_unknown_origins_stay_read_only(self):
+        claude_print = [["bash"], ["/usr/bin/claude", "-p", "x"], ["claude"]]
+        cases = (({"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}, PROCESSES), ({}, PROCESSES), ({"CLAUDE_CODE_ENTRYPOINT": "other"}, PROCESSES),
+                 (dict(DIRECT, CODEX_CI="1"), PROCESSES), (dict(DIRECT, CODEX_THREAD_ID="x"), PROCESSES), (DIRECT, claude_print),
+                 (DIRECT, [["node", "/lib/bin/codex.js", "exec"]] + PROCESSES), (DIRECT, PROCESSES + [["/opt/codex", "app-server"]]),
+                 (DIRECT, []))
+        for env, processes in cases:
+            with self.subTest(env=env, processes=processes):
+                self.assertIn("Codex経由", self.decide("pytest tests/test_a.py", env, processes)[0])
+                self.assertEqual(self.decide("git status", env, processes), (None, None))
+        self.assertIsNone(self.decide("pytest tests/test_a.py", {"CLAUDE_CODE_ENTRYPOINT": "cli"})[0])
+
+    def test_sixth_run_is_denied_per_invocation_even_in_parallel(self):
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            reasons = [r for r, _ in pool.map(lambda _: self.decide("pytest tests/test_a.py"), range(12))]
+        self.assertEqual(reasons.count(None), 5)
+        self.assertTrue(all("上限(5回)" in r for r in reasons if r))
+        self.assertIsNone(self.decide("pytest tests/test_a.py", agent="b")[0])
+        self.assertIsNone(self.decide("pytest tests/test_a.py", prompt="q")[0])
+        self.assertEqual(self.decide("git status"), (None, None))
+
+    def test_background_and_unreadable_origin_are_denied(self):
+        self.assertIn("background", self.decide("pytest tests/test_a.py", run_in_background=True)[0])
+
+        def unreadable():
+            raise OSError("no /proc")
+        with self.assertRaises(OSError):  # mainは例外を終了コード2(拒否)にする
+            self.decide("pytest tests/test_a.py", processes=unreadable)
+
+    @unittest.skipUnless(shutil.which("bash"), "bashが必要")
+    def test_rewritten_command_keeps_the_exit_code_and_caps_output(self):
+        (self.cwd / "test_a.py").write_text("import unittest\nclass T(unittest.TestCase):\n"
+                                            "    def test_x(self):\n        print('x' * 50000)\n        self.fail('LAST')\n")
+        _, updated = self.decide("python3 -m unittest test_a.py")
+        result = subprocess.run(["bash", "-c", updated["command"]], cwd=self.cwd, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertLessEqual(len(result.stdout.encode()), 10000)
+        self.assertIn("FAILED (failures=1)", result.stdout)
 
 
 class EmbeddedHookTests(unittest.TestCase):
@@ -239,12 +358,15 @@ class EmbeddedHookTests(unittest.TestCase):
                     self.assertEqual(header["disallowedTools"], "Edit, Write, NotebookEdit")
 
     @unittest.skipUnless(os.name == "posix" and shutil.which("sh"), "hookのshell実行はPOSIX shellが必要")
-    def test_embedded_command_runs_through_sh_and_blocks_by_exit_code_2(self):
+    def test_embedded_command_runs_through_sh_and_denies_or_fails_closed(self):
         command = sync.hook_command()
-        for text, expected in (("git status", 0), ("git diff --stat", 0), ("git push", 2), ("npm test", 2), ("git diff > x", 2)):
+        for text, denied in (("git status", False), ("git diff --stat", False), ("git push", True), ("npm test", True),
+                             ("git diff > x", True)):
             with self.subTest(command=text):
-                result = subprocess.run(["sh", "-c", command], input=event(text), capture_output=True, text=True)
-                self.assertEqual(result.returncode, expected, result.stderr)
+                result = subprocess.run(["sh", "-c", command], input=event(text), capture_output=True, text=True,
+                                        env=dict(os.environ, CODEX_CI="1"))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(denial(result) is not None, denied)
         for raw in ("not json", ""):
             with self.subTest(raw=raw):
                 self.assertEqual(subprocess.run(["sh", "-c", command], input=raw, capture_output=True, text=True).returncode, 2)

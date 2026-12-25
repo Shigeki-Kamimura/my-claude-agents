@@ -17,7 +17,7 @@ Complete delivered sections satisfy first-entry reading. Reuse only complete, re
 
 
 Source: `.claude/knowledge/engineering-governance.md` (company: `.claude-company/knowledge/engineering-governance.md`)
-SHA-256: `eed50ebe72261b309214b778ce460554df9e724cbea4366e81c6f98039acca46`
+SHA-256: `ff82975c129c38d6ad358afd3176a169cadaf74046ab533eebc3f047f1b374fe`
 Included sections: ASYNC-1: Promise aggregation does not cancel work, HTTP-1: Distinguish authentication and forbidden access
 
 
