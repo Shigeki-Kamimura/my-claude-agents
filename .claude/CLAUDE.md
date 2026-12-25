@@ -198,7 +198,7 @@ Default strategy:
 - hq-coder -> Sonnet / high
 - review-planner -> Sonnet / medium
 - code-quality-reviewer -> Sonnet / high
-- adviser -> Opus 5.5 (`claude-opus-5-5`) / high
+- adviser -> Opus 5.5 (`claude-opus-5-5`) / medium
 - reviewer -> Sonnet / high
 - test-qa -> Sonnet / high
 - e2e-qa -> Sonnet / medium
@@ -228,7 +228,7 @@ Prior-work reuse:
 
 ## L2+ Model Policy
 
-- `adv:` / `a:` and a planner route to `adviser` use Opus 5.5 (`claude-opus-5-5`) / high from the first pass.
+- `adv:` / `a:` and a planner route to `adviser` use Opus 5.5 (`claude-opus-5-5`) / medium from the first pass.
 - This allocation changes the model, not the entry rules, review scope, or file budget.
 - `cr:`, normal `rev:`, QA, and specialist models remain unchanged.
 - Outside the Explicit Codex-Claude Review Workflows, do not add automatic review chains or repeat passes. Never add a Sonnet prerequisite.

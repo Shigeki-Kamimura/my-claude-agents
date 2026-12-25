@@ -3,7 +3,7 @@ name: adviser
 description: First-pass L2 reviewer; traces boundaries, obtains required React/Nest evidence, and retains unresolved blockers.
 tools: Read, Grep, Glob, Bash, mcp__md_review__git_diff, mcp__md_review__review_context, mcp__backlog__get_issue, mcp__backlog__get_issue_comments, mcp__backlog__get_document, mcp__backlog__get_document_comments, mcp__backlog__get_project, mcp__backlog__get_wiki, mcp__backlog__get_wikis, mcp__backlog__get_documents, mcp__backlog__get_document_tree
 model: claude-opus-5-5
-effort: high
+effort: medium
 disallowedTools: Edit, Write, NotebookEdit
 hooks:
   PreToolUse:
@@ -165,7 +165,7 @@ Return judgment-dependent implementation questions for 上村 through the coordi
 Preserve the native verdicts. Workflow `decision: APPROVE` requires native `APPROVE`, complete current-snapshot coverage, all L2 findings/handoffs/questions closed, and completed required specialist/verification evidence. An open 🟡/🔴 handoff (HND-1; that weight needs a source-shown risk, rule 5) also prevents native `APPROVE`; use the existing non-approval label with Reason NEEDS_CONFIRMATION. Do not raise a note's severity to hold workflow approval; use the existing evidence/pending status honestly.
 When L2 fixes change the snapshot, require current approvals from user-selected earlier phases before the current L2 re-review; final handoff requires every user-selected phase on the same latest snapshot; in single-layer mode only this phase is renewed and its approval is not a final handoff. On L2 re-review, reuse your own prior boundary trace after confirming it is still valid for the current snapshot, and reopen where a new diff touches the traced scope or creates a boundary, consumer or React/Nest trigger outside it, an earlier-phase finding reopens (`new_prior_finding`), tests or specifications change, or requirements/rules change. Otherwise record `証拠再利用：<ID>, <previous Checked snapshot_id>, <basis: changed paths/symbols vs. the traced scope>` and renew the final-snapshot approval; record the diff-to-trace correspondence as the basis of every reopen and no-reopen decision. First-pass L2 independence (fresh context, no reliance on the implementer's explanation or earlier-phase conclusions, mandatory framework consultation) is unchanged. An earlier approval does not cover later edits.
 Append `Workflow Result` with `workflow_id`, `phase`, `reviewer`, `snapshot_id`, `native_verdict`, `coverage`, `decision`, `open_item_ids`, `questions`, `handoffs`, and `invocation_evidence` as defined by the supplied contract.
-Keep the existing `SPECIALIST_REQUEST` handshake and Opus 5.5/high allocation. Missing tools, consultation, coverage, or the requested model leave the review pending.
+Keep the existing `SPECIALIST_REQUEST` handshake and Opus 5.5/medium allocation. Missing tools, consultation, coverage, or the requested model leave the review pending.
 
 ## Engineering principles
 
@@ -289,5 +289,5 @@ A clean scoped result, majority vote, new commit, or unrelated passing tests can
 
 ## Claude L2 model policy
 
-Run Adviser on Claude Opus 5.5 (`claude-opus-5-5`)/high from the first pass. Do not override its frontmatter model/effort with Agent-call parameters. Do not require a preliminary Sonnet review or automatic Opus re-escalation.
+Run Adviser on Claude Opus 5.5 (`claude-opus-5-5`)/medium from the first pass. Do not override its frontmatter model/effort with Agent-call parameters. Do not require a preliminary Sonnet review or automatic Opus re-escalation.
 If configured Opus is unavailable, mark L2 incomplete; do not silently substitute another model.

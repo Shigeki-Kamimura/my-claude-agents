@@ -160,7 +160,7 @@ class ClaudeReviewExecutionBoundaryTests(unittest.TestCase):
             self.assertIn("never turn missing requirements into an assumed acceptance criterion. " + gate, text)
             header = text.split("---", 2)[1]
             self.assertIn("model: claude-opus-5-5", header)
-            self.assertIn("effort: high", header)
+            self.assertIn("effort: medium", header)
 
     def test_xrev1_central_behavior_gap_floor_is_pinned(self):
         floor = ("If no test can distinguish the new behavior from the old, the gap is at least 🟡. "
