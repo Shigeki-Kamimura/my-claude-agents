@@ -1,16 +1,55 @@
 #!/usr/bin/env python3
-"""読取専用レビュー担当のBash許可リスト。各agentのfrontmatterへ埋め込む(tools/sync_read_only_gate.py)。シングルクォートとハイフン3連は書かない。"""
+"""読取専用レビュー担当のBash許可リスト(git/gh pr/ls/pwd/grep/rg/find)。各agentのfrontmatterへ埋め込む(tools/sync_read_only_gate.py)。シングルクォートとハイフン3連は書かない。"""
 import json
 import shlex
 import sys
 
 SQ = chr(39)
 DQ = chr(34)
-GIT_READ = ("diff", "log", "show", "status", "rev-parse", "merge-base", "ls-files", "blame", "cat-file", "branch")
+GIT_READ = ("diff", "log", "show", "status", "rev-parse", "merge-base", "ls-files", "blame", "cat-file", "branch", "grep")
 # 実行・書込・作業ツリー外参照につながるgit option。gitは一意な省略形も受けるため前方一致で拒否する
-GIT_BAD = ("--output", "--ext-diff", "--textconv", "--filters", "--no-index", "--exec-path", "--open-files-in-pager")
+GIT_BAD = ("--output", "--ext-diff", "--ext-grep", "--textconv", "--filters", "--no-index", "--exec-path", "--open-files-in-pager")
 BRANCH_OK = ("-a", "-r", "-v", "-vv", "--all", "--remotes", "--verbose", "--list", "--show-current")
 BRANCH_VALUE = ("--contains", "--no-contains", "--merged", "--no-merged", "--points-at")
+# grep/rg/git grepは許可したoptionだけ通す。spec = (単独短縮, 値を取る短縮, 単独長, 値を取る長, globを取る長, globを取る短縮)
+# ugrep(--filter/--save-config等)・rg(--pre/-z等)の実行・書込optionを、未知のoptionとして拒否するため。
+# 秘密/作業ツリー外へ届くoptionも含めない: rgの--hidden/--no-ignore*/-u/-L/--follow, grepの-R, git grepの--untracked/--no-exclude-standard
+SEARCH_SPECS = {
+    "grep": ("rnilLcwxvhHsEFGoqaI0123456789", "emABC",
+             ("--recursive", "--line-number", "--ignore-case", "--files-with-matches",
+              "--files-without-match", "--count", "--word-regexp", "--line-regexp", "--invert-match", "--no-filename",
+              "--with-filename", "--no-messages", "--extended-regexp", "--fixed-strings", "--basic-regexp",
+              "--only-matching", "--quiet", "--text"),
+             ("--include", "--exclude", "--exclude-dir", "--max-count", "--after-context", "--before-context",
+              "--context", "--regexp", "--binary-files"),
+             ("--include", "--exclude", "--exclude-dir"), ""),
+    "rg": ("nNiSsFwxvlcoqHIa", "egtTmABCd",
+           ("--line-number", "--no-line-number", "--ignore-case", "--smart-case", "--case-sensitive", "--fixed-strings",
+            "--word-regexp", "--line-regexp", "--invert-match", "--files-with-matches", "--files-without-match",
+            "--count", "--count-matches", "--only-matching", "--quiet", "--text", "--files", "--heading",
+            "--no-heading", "--with-filename", "--no-filename", "--json", "--stats", "--column", "--no-messages",
+            "--type-list", "--no-config", "--multiline"),
+           ("--regexp", "--glob", "--iglob", "--type", "--type-not", "--max-count", "--after-context",
+            "--before-context", "--context", "--max-depth", "--max-filesize", "--sort", "--sortr", "--threads",
+            "--color"),
+           ("--glob", "--iglob"), "g"),
+    "git grep": ("aIiwvhHEGFPnlLcoqpW", "eABCm",
+                 ("--cached", "--recurse-submodules", "--exclude-standard", "--text", "--ignore-case", "--word-regexp",
+                  "--invert-match", "--full-name", "--extended-regexp", "--basic-regexp", "--perl-regexp",
+                  "--fixed-strings", "--line-number", "--column", "--files-with-matches", "--name-only",
+                  "--files-without-match", "--count", "--only-matching", "--quiet", "--all-match", "--and", "--or",
+                  "--not", "--heading", "--break", "--show-function", "--function-context", "--no-color"),
+                 ("--max-depth", "--threads", "--after-context", "--before-context", "--context", "--max-count"),
+                 (), ""),
+}
+# 経路(path)として検査する語。pattern文字列には使わない。大文字小文字は区別しない
+SECRET_WORDS = (".env", "secret", "credential", ".pem", ".key", ".ssh", ".aws", "/proc")
+# findは検索述語だけ許可する。-exec/-execdir/-ok/-okdir/-delete/-fprint*/-fls/-fprintf/-L/-Hは含めない
+FIND_VALUE = ("-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename", "-regex", "-iregex", "-type",
+              "-maxdepth", "-mindepth", "-size", "-mtime", "-mmin", "-newer", "-perm", "-user", "-group")
+FIND_FLAG = ("-empty", "-print", "-print0", "-prune", "-not", "-and", "-or", "-a", "-o", "-depth", "-executable",
+             "-readable", "-P")
+FIND_NUMERIC = ("-maxdepth", "-mindepth", "-size", "-mtime", "-mmin", "-perm")
 UNQUOTED_BAD = ";&|<>(){}`$\\*?[]^#"
 
 
@@ -51,12 +90,114 @@ def check_branch(args):
     return None
 
 
+def path_denied(arg):
+    """秘密情報や作業ツリー外へ届き得る経路を拒否する(絶対/ドライブ/ホーム/親ディレクトリ/秘密らしい語)。"""
+    low = arg.lower().replace(chr(92), "/")
+    if low.startswith(("~", "/")) or ".." in low.split("/") or (low[1:2] == ":" and low[:1].isalpha()):
+        return "絶対パス/ホーム/ドライブ/親ディレクトリの指定: " + arg
+    for word in SECRET_WORDS:
+        if word in low:
+            return "秘密情報を含み得る経路: " + arg
+    return None
+
+
+def check_options(args, spec):
+    """許可listのoptionだけ通し、path operand(patternを除く)とglob値を検査する。省略形・束ねた短縮形は拒否する。"""
+    shorts, short_values, longs, long_values, glob_longs, glob_shorts = spec
+    positionals = []
+    pattern_given = False
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        index += 1
+        if arg == "--":
+            positionals += args[index:]
+            break
+        if not arg.startswith("-") or arg == "-":
+            positionals.append(arg)
+            continue
+        value = None
+        takes_value = False
+        glob_flag = False
+        if arg.startswith("--"):
+            name, equals, inline = arg.partition("=")
+            if name in long_values:
+                takes_value = True
+                value = inline if equals else None
+                pattern_given = pattern_given or name == "--regexp"
+                glob_flag = name in glob_longs
+            elif name not in longs or equals:
+                return "許可していないoption: " + arg
+            elif name in ("--files", "--type-list"):
+                pattern_given = True
+        else:
+            for position, letter in enumerate(arg[1:], 1):
+                if letter in short_values:
+                    takes_value = True
+                    value = arg[position + 1:] or None
+                    pattern_given = pattern_given or letter == "e"
+                    glob_flag = letter in glob_shorts
+                    break
+                if letter not in shorts:
+                    return "許可していないoption: " + arg
+        if takes_value and value is None:
+            # 値が次のdash語を飲み込んで検査を迂回しないよう、patternの値以外はdash始まりを拒否する
+            if index >= len(args) or (args[index].startswith("-") and not (arg == "-e" or arg == "--regexp")):
+                return "optionの値が不正: " + arg
+            value = args[index]
+            index += 1
+        if glob_flag and value:
+            reason = path_denied(value)
+            if reason:
+                return reason
+    # patternを渡すoption(-e/--regexp)や--filesが無ければ、最初の位置引数がpatternで、残りがpath
+    for operand in positionals if pattern_given else positionals[1:]:
+        reason = path_denied(operand)
+        if reason:
+            return reason
+    return None
+
+
+def numeric_value(value):
+    digits = value[1:]
+    return digits.isdigit() or (digits[:-1].isdigit() and digits[-1] in "bcwkMGTP")
+
+
+def check_find(args):
+    """検索述語だけ許可する。始点との-newer値はpathとして検査する(名前系の値は名前の一覧しか出ないため対象外)。"""
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        index += 1
+        if arg in FIND_VALUE:
+            if index >= len(args):
+                return "findの値がない: " + arg
+            value = args[index]
+            index += 1
+            if value.startswith("-") and not (arg in FIND_NUMERIC and numeric_value(value)):
+                return "findの値が不正: " + arg + " " + value
+            reason = path_denied(value) if arg == "-newer" else None
+            if reason:
+                return reason
+        elif arg in FIND_FLAG:
+            continue
+        elif arg.startswith("-"):
+            return "許可していないfind引数: " + arg
+        else:
+            reason = path_denied(arg)
+            if reason:
+                return reason
+    return None
+
+
 def check_git(words):
     if not words or words[0] not in GIT_READ:
         return "許可していないgit操作"
     for arg in words[1:]:
         if arg.startswith("--") and len(arg) > 2 and any(bad.startswith(arg.split("=", 1)[0]) for bad in GIT_BAD):
             return "許可していないgit引数: " + arg
+    if words[0] == "grep":
+        return check_options(words[1:], SEARCH_SPECS["git grep"])
     return check_branch(words[1:]) if words[0] == "branch" else None
 
 
@@ -86,6 +227,10 @@ def check(command):
         return check_git(words[1:])
     if words[0] == "gh":
         return check_gh(words[1:])
+    if words[0] in SEARCH_SPECS:
+        return check_options(words[1:], SEARCH_SPECS[words[0]])
+    if words[0] == "find":
+        return check_find(words[1:])
     return "許可していないコマンド: " + words[0]
 
 
@@ -99,7 +244,7 @@ def main():
         reason = "入力を解析できない"
     if reason is None:
         return 0
-    print("読取専用のgit/gh pr/ls/pwdのみ実行できます(" + reason + ")。実行や変更は実装担当へ返してください。", file=sys.stderr)
+    print("読取専用のgit/gh pr/ls/pwd/grep/rg/findのみ実行できます(" + reason + ")。実行や変更は実装担当へ返してください。", file=sys.stderr)
     return 2
 
 

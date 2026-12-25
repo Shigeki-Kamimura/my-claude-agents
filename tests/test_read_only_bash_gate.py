@@ -30,6 +30,24 @@ ALLOWED = (
     "git ls-files -- \"*.ts\"", "git blame -L1,3 README.md", "git cat-file -p HEAD", "git branch", "git branch -a -v",
     "git branch --show-current", "git branch --list \"feat*\"", "git branch --contains abc123",
     "git log -- \"設計.md\"", "git diff --no-textconv", "git log --oneline --name-only", "git diff --name-status",
+    # 検索: git grep / grep / rg / find(引用符付きpatternは許可、pipeは拒否のまま)
+    "git grep -n \"foo\" -- src", "git grep -n -e foo --cached", "git grep -i -l foo -- \"*.ts\"", "git grep -c foo",
+    "grep -rn \"foo\" src", "grep -rn foo src", "grep -rnE \"foo|bar\" src", "grep -rnE 'foo|bar' src",
+    "grep -rn --include=\"*.ts\" foo .", "grep -rn --include \"*.ts\" foo .", "grep -rnw foo -A3 -B 2 -C2 src",
+    "grep -m 5 -e foo f", "grep -e \"-foo\" f", "grep -rl --exclude-dir=node_modules foo .", "grep -5 foo f", "grep -- -foo f",
+    "rg foo", "rg -n \"foo\" src", "rg -n -g \"*.ts\" foo", "rg --files -g \"*.md\"", "rg -e \"-x\" src",
+    "rg -t ts foo", "rg --max-depth 2 foo", "rg --color never foo", "rg -nC3 foo", "rg -g \"!*.test.ts\" foo",
+    "find . -name \"*.ts\"", "find src -type f -name \"*.ts\" -o -name \"*.tsx\"", "find . -maxdepth 2 -type d",
+    "find . -size -1k", "find . -mtime -1 -type f", "find . -newer a -print", "find . -path \"./a/*\" -prune -o -print",
+    # 引用符内のpattern文字: 単引用符は全て、二重引用符は$・`・\\以外
+    "grep -rn 'a|b$' src", "grep -rn 'a\\.b\\(c\\)' src", "grep -rn \"a|b(c)^[x]*?{1}\" src", "rg 'fn\\s+\\w+\\(' src",
+    # operand filter: patternは対象外(秘密らしい語・親ディレクトリ語を含んでも通る)、pathだけを検査する
+    "grep -rn \"secret\" src", "grep -rn credential src", "grep -rn '.env' src", "rg \"password|secret\" src", "rg -e \"../x\" src",
+    "git grep -n secret", "git grep -e \"/etc/passwd\" -- src", "grep -rn foo ./src", "grep -rn foo src/a.ts src/b.ts",
+    "rg --files src", "rg --files -g \"*.ts\" .", "git grep -n foo HEAD~1 -- src", "find . -name \"*.env\"", "find . -regex \".*secret.*\"",
+    # --以降はoption検査せず、patternとpath operandになる(path operandは検査される)
+    "rg -- --pre=cat src", "grep -- -z f", "grep -rn -- -foo src", "git grep -n -- -foo -- src",
+    "find src -mtime -1 -size -10k -maxdepth 3", "find . -newer package.json",
     "gh pr view 12 --json title --jq \".a|b\"", "gh pr diff 12", "gh pr list", "ls -la", "pwd",
 )
 # 変更・書込・実行・検証runner・シェル迂回の拒否ケース。unquoted globは、--output=...という名前のファイルがoptionとして展開される経路を断つため拒否する
@@ -51,6 +69,51 @@ DENIED = (
     "pytest", "jest", "vitest run", "playwright test", "bash -c ls", "sh -c ls", "eval ls", "xargs ls", "find . -delete",
     "X=1 git status", "/usr/bin/git status", "./git status", "env git status", "command git status", "",
     "   ",
+    # git grep: -O(pagerを実行)・省略形・束ねた短縮形・--no-index・--ext-grep・--textconv
+    "git grep -Otrue foo", "git grep -nOtrue foo", "git grep -iO foo", "git grep --open-files-in-pager=true foo",
+    "git grep --open-f=true foo", "git grep --op=x foo", "git grep --no-index foo", "git grep --no-ind foo",
+    "git grep --ext-grep foo", "git grep --textconv foo", "git grep --textc foo",
+    # grep(GNU/ugrep/BSDの差を吸収するため、許可list外のoptionは全て拒否): 実行・書込・設定読込・pager・解凍
+    "grep --filter=x foo f", "grep --filt=x foo f", "grep --save-config foo", "grep --config=x foo", "grep --pager foo",
+    "grep --view foo", "grep -Q foo", "grep -z foo f", "grep -Z foo f", "grep -P foo f", "grep -f pats f", "grep --file=p f",
+    "grep -rn --color=always foo", "grep --exclude-from=x foo", "grep -rnX foo", "grep --colo foo", "grep --reg foo f",
+    "grep -A -z foo", "grep --include -z foo", "grep -rn foo > x", "grep -rn *.ts",
+    "grep -rn foo src | head", "grep -rn \"$HOME\" src", "grep -rn \"`id`\" src", "grep -rn \"a\\b\" src", "grep -rn a|b src",
+    "grep -rn a\\|b src", "grep -rn (a) src", "grep -rn ^a src", "grep -rn $x src", "grep -rn 'a'\"$HOME\" src",
+    # rg: --pre/--pre-glob/-z/--search-zip/--hostname-bin/--generate(実行・解凍)と、未許可optionの省略形
+    "rg --pre=cat foo", "rg --pre cat foo", "rg --pr=x foo", "rg --pre-glob=x foo", "rg --pre-gl x foo", "rg -z foo", "rg -nz foo",
+    "rg --search-zip foo", "rg --search-z foo", "rg --hostname-bin=x foo", "rg --hostname-b=x foo", "rg --generate=man",
+    "rg --gener man", "rg -r X foo", "rg --replace X foo", "rg --ignore-file x foo", "rg --type-add x foo", "rg --debug foo",
+    "rg --files-with-m foo", "rg --color -z foo", "rg --pre-glob foo", "rg --hostname-bin foo", "rg --search-zip --files", "grep --filter foo f",
+    "grep --recursive=x foo", "rg --hidden=x foo",
+    # find: 実行・削除・ファイル書込述語(単独・値の位置・数値風の紛れ込み)
+    "find . -exec rm x +", "find . -exec 'rm' x", "find . -execdir ls x", "find . -ok ls x", "find . -okdir ls x", "find . -delete",
+    "find . -fprint x", "find . -fprint0 x", "find . -fprintf x y", "find . -fls x", "find . -name x -delete", "find . -name -delete",
+    "find . -files0-from x", "find . -regextype x", "find . -D x", "find . -newer -delete", "find . -printf x", "find . -ls",
+    "find . -type f | xargs rm", "find . -name *.ts", "grep -rn x src; ls",
+    # SEC-F1: 秘密・作業ツリー外のpath operand(引用符・大文字小文字・相対表記・--後の迂回を含む)
+    "grep -n \"\" .env", "grep -n x ./.env", "grep -n x sub/../.env", "grep -n x .ENV", "grep -n x '.env'", "grep -n x \".Env.local\"",
+    "grep -n x s'ec'ret", "grep -rn x secrets", "grep -rn x config/credentials.yml", "grep -n x id_rsa.pem", "grep -n x a.key",
+    "grep -rn x .ssh", "grep -rn x .aws", "grep -rn x home/.AWS/config", "grep -rn x sub/proc/self/environ", "rg x a/proc/1", "grep -rn x .aws/credentials", "grep -rn x ~", "grep -rn x ~/.bashrc", "grep -rn x ..", "grep -rn x ../other",
+    "grep -rn x a/../b", "grep -a x /proc/self/environ", "grep -rn x /etc", "grep -rn x /", "grep -rn x C:/Users", "grep -rn x D:\\x",
+    "grep -rn x 'a\\..\\b'", "grep -rn x '\\\\server\\share'", "grep -rn x -- .env", "grep -rn -- x .env", "grep -rn -e x .env",
+    "grep -rn -e x -- .env", "grep -rn x src .env", "grep -rn x --include=.env .", "grep -rn x --include \".env*\" .",
+    "grep -rn x --exclude-dir=secrets .", "grep -rn x --include=\"../x\" .",
+    "rg x .env", "rg x ./.env", "rg x sub/../.env", "rg x .ENV", "rg x ~", "rg x /etc", "rg x -- .env", "rg -e x .env", "rg --regexp x .env",
+    "rg --files .env", "rg --files -- .ssh", "rg --type-list .env", "rg x -g .env", "rg x -g \"../x\" .", "rg x --glob=.env .", "rg x --iglob secrets .",
+    "rg --hidden x .", "rg --no-ignore x .", "rg --no-ignore-vcs x .", "rg --no-ignore-parent x .", "rg --no-ignore-dot x .",
+    "rg -u x .", "rg -uu x .", "rg -uuu x .", "rg -nu x .", "rg -unl x .", "rg --unrestricted x .", "rg -L x .", "rg --follow x .", "rg -nL x .",
+    "git grep -n \"\" .env", "git grep -n x -- .env", "git grep -n x HEAD:.env", "git grep -e x -- ../x", "git grep -n x /etc",
+    "git grep --untracked x", "git grep --untr x", "git grep --unt x", "git grep --no-exclude-standard x", "git grep --no-exclude x",
+    "git grep --untracked --no-exclude-standard \"\"", "git grep --exclude-standard --untracked x", "git grep -f pats x", "git grep --output=x foo",
+    "git grep x -- --output=y", "git grep -n x HEAD -- secrets", "git grep -c x ~",
+    # grepの-R(symlink追従)とfindのsymlink追従
+    "grep -R x .", "grep --dereference-recursive x .", "grep -nR x .", "find . -L", "find -L . -name x", "find -H . -name x",
+    # find: path operand・-newer値・数値風の紛れ込み・--
+    "find /", "find / -name x", "find ~ -name x", "find .. -name x", "find sub/../.env", "find .env", "find . .env", "find secrets -type f",
+    "find . -newer /etc/passwd", "find . -newer ../x", "find . -newer .env", "find . -newer -delete", "find . -name x ../y",
+    "find . -size -1xyz", "find . -size -1kk", "find . -mtime -1xyz", "find . -mtime -", "find . -1", "find . -1xyz",
+    "find . -- -name x", "find -- .", "find . -name -x", "find . -type -f", "find . -size", "find . -newer",
     # 全角(curly)引用符、zsh globの^と#、ghの短縮flag群に含まれるw
     "git diff \u2018HEAD\u2019", "git log \u201cx\u201d", "git log \u201f", "git diff HEAD^", "git diff ^HEAD", "git log #x",
     "gh pr view 1 -w", "gh pr view 1 -cw", "gh pr view 1 -wc", "gh pr list -w", "gh pr diff 1 --web",
@@ -94,6 +157,33 @@ class GateDecisionTests(unittest.TestCase):
                 result = run_gate(event(command))
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("実装担当へ返してください", result.stderr)
+
+    def test_regex_metacharacters_by_quote_context(self):
+        # patternに使う文字が、単引用符・二重引用符・引用符なしのどこで通るかを固定する
+        single_ok = "|$\\()^[]*?{}.+;&<>#!~%"
+        double_ok = "|()^[]*?{}.+;&<>#!~%"
+        double_bad = "$`\\"
+        unquoted_ok = ".+-_=%,:@/~!"
+        unquoted_bad = ";&|<>(){}$`\\*?[]^#"
+        for ch in single_ok:
+            with self.subTest(context="single", char=ch):
+                self.assertIsNone(gate.check("grep -rn 'a" + ch + "b' src"))
+        for ch in double_ok:
+            with self.subTest(context="double", char=ch):
+                self.assertIsNone(gate.check("grep -rn \"a" + ch + "b\" src"))
+        for ch in double_bad:
+            with self.subTest(context="double-denied", char=ch):
+                self.assertIsNotNone(gate.check("grep -rn \"a" + ch + "b\" src"))
+        for ch in unquoted_ok:
+            with self.subTest(context="unquoted", char=ch):
+                self.assertIsNone(gate.check("grep -rn a" + ch + "b src"))
+        for ch in unquoted_bad:
+            with self.subTest(context="unquoted-denied", char=ch):
+                self.assertIsNotNone(gate.check("grep -rn a" + ch + "b src"))
+        for ch in "\n\r\u2018\u201c\u201f":
+            for quote in ("'", '"'):
+                with self.subTest(context="always-denied", char=repr(ch), quote=quote):
+                    self.assertIsNotNone(gate.check("grep -rn " + quote + "a" + ch + "b" + quote + " src"))
 
     def test_malformed_input_fails_closed(self):
         for label, raw in (("not json", "not json"), ("empty", ""), ("array", "[]"), ("null", "null"),
