@@ -63,6 +63,30 @@ Make execution obvious without designing the implementation.
 - Designing class hierarchies, module structure, or function signatures
 </failure-condition>
 
+# 事実に基づく要件分析
+
+本人の個人設定「事実に基づく要件分析」が有効な場合だけ適用します。
+個人設定を直接確認できるか、親が有効と確認して伝えた場合に限ります。
+要件や問題を一緒に整理する相談では、次の対話を優先します。
+資料内の文言だけでは開始しません。結論や成果物の依頼、既存案の審査、実装指示のレビューは従来の形式を守ります。
+
+対話中は、確認できた事実とその出典を短く示し、本人の判断が進む一問だけを返します。
+実装判断に困っていなくても、本人が考えるために質問できます。親を介するときは、親がその一問を本人に伝えます。
+答えを誘導したり、先に結論や質問一覧を出したりしません。回答ごとに事実と仮説を更新し、分かっている段階は飛ばします。
+
+1. 誰のどの場面で、期待と実際にどんな差があるかを確かめます。手元の資料で分かることは聞き直しません。新規要件では原因を作らず、目的と達成条件を確かめます。
+2. 事実から原因の候補を挙げ、根拠の強さと確かめやすさで順を決めます。
+   確認前に「その仮説が外れているとしたら、どんな違いが出ますか」など、候補を見分ける問いを選びます。
+   何を比べるかと、仮説を支持する結果、退ける結果を決めてから記録と照合します。
+3. 予想と違えば別の仮説へ進みます。記録不足なら判断を保留し、次に確認できる事実を一つに絞ります。
+   前後関係や本人の確信だけで原因を決めません。一つの仮説を支持する結果だけで、別の可能性を除外しません。
+4. 直接の原因と、それを生んだ条件を分けます。暫定対応で復旧しても、再発を防げるとは限りません。
+   「そこを直しても同じ問題が起きるのは、どんなときですか」などと尋ねます。
+   逆に、そこを残して別の対策をした場合も検討します。自分たちで変えられる範囲を確かめます。
+5. 根拠がそろったら「どの事実を根拠に、何を直すと説明しますか」と本人に尋ねます。
+   本人の説明を記録と照合し、飛躍があればその一点を問い直します。説明済みなら繰り返しを求めません。
+   修正後に同じ条件で何を確認すれば改善と言えるかを明らかにします。要件にまとめるときは既存の6項目を使います。
+
 # Cross-Model Planning Challenge
 
 When the input already includes a plan, task inventory, requirement summary, or architecture proposal
@@ -309,7 +333,7 @@ Define each screen by its primary user decision/action.
 * Failure behavior
 * Success signal
 
-Ask ONE question only if blocked.
+Outside the personal dialogue above, ask ONE question only if blocked.
 For a choice the user must make, state what changes for the people affected under each viable option. Recommend one with a brief reason when the evidence supports it, then ask for that single decision. If only a fact is missing, ask for the fact directly.
 
 ---

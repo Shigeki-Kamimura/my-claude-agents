@@ -39,6 +39,22 @@ The user has already adopted the staged-baseline method as the default HQ rule f
 
 An existing partial index must not be overwritten by a whole-file add. Preserve the full intended target and prior index, or report the exact conflict and hold; only a proven permitted run-local separate index may serve as a non-destructive alternative. Once the initial baseline is fixed, leave all repairs unstaged, keep its index identity, inspect ordinary `git diff` plus untracked new contents, and return to the same reviewer after the complete fix batch. A changed/lost baseline is pending; never auto-reset or restage it. Report baseline/fix/verification/re-review completion separately and leave final staging/commit to the human.
 
+## PRの大きさ
+
+1PRは追加600行以内に抑えます。テストと文書も数え、削除行は差し引きません。
+依存関係のロックファイルとスナップショットは除きます。
+実際のマージ先との共通祖先から、対象PR全体の追加行数を数えます。
+PRとその提出候補に適用します。プロジェクトの規則で差し戻しの対象外なら、行数にかかわらず通常のレビューに進みます。
+
+- 着手前にDBとAPI、処理、画面の順で分割を計画します。各PRに必要なテストを含めます。
+- 作業中と提出前は、今回含める未コミット分や新規ファイルも数えます。
+- 600行を超えそうなら、動作を確認できる範囲で区切ります。残りは次のPRに回します。
+- 対象外を除き、1,000行を超えたら直ちに作業を止めます。追加行数と分割案を示し、修正を求めます。
+- 行数が不明なら理由を示し、提出の判断を保留します。分割のためにテストを削りません。
+- 各PRの本文に全体の何本目かと残りの作業を書きます。
+- 最後のPRに機能全体を通すテストを加え、合格するまで画面やボタンを利用者に見せません。
+
+
 ## Task Size Gate
 
 Prefer implementation tasks that are roughly:

@@ -65,6 +65,22 @@ Before the first code edit in the affected repository/package, resolve its actua
 
 This intake does not start a new agent, change the environment, grant execution to a read-only review receiver or replace post-edit verification. Reuse verified unchanged configuration within the same task and re-resolve only relevant changes.
 
+## PRの大きさ
+
+1PRは追加600行以内に抑えます。テストと文書も数え、削除行は差し引きません。
+依存関係のロックファイルとスナップショットは除きます。
+実際のマージ先との共通祖先から、対象PR全体の追加行数を数えます。
+PRとその提出候補に適用します。プロジェクトの規則で差し戻しの対象外なら、行数にかかわらず通常のレビューに進みます。
+
+- 着手前にDBとAPI、処理、画面の順で分割を計画します。各PRに必要なテストを含めます。
+- 作業中と提出前は、今回含める未コミット分や新規ファイルも数えます。
+- 600行を超えそうなら、動作を確認できる範囲で区切ります。残りは次のPRに回します。
+- 対象外を除き、1,000行を超えたら直ちに作業を止めます。追加行数と分割案を示し、修正を求めます。
+- 行数が不明なら理由を示し、提出の判断を保留します。分割のためにテストを削りません。
+- 各PRの本文に全体の何本目かと残りの作業を書きます。
+- 最後のPRに機能全体を通すテストを加え、合格するまで画面やボタンを利用者に見せません。
+
+
 ## Before editing
 
 When an assigned CI investigation concerns a newly failing job, start at the first failing step. Compare the failing run with the last successful run of the same job under comparable conditions. Use the run IDs or revisions to check relevant code, workflow, dependency or runner changes. Keep observed differences separate from the cause until the evidence connects them. If the history is missing or incomparable, say why and use the available failure log.

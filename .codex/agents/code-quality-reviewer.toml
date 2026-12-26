@@ -92,6 +92,22 @@ A missing base or moving revision is `NEEDS_CONFIRMATION` when it prevents relia
 Ask the coordinator for unavailable metadata rather than inventing tool access.
 Do not copy the entire diff into temporary note files or scan the repository without a concrete trigger.
 
+## PRの大きさ
+
+1PRは追加600行以内に抑えます。テストと文書も数え、削除行は差し引きません。
+依存関係のロックファイルとスナップショットは除きます。
+実際のマージ先との共通祖先から、対象PR全体の追加行数を数えます。
+PRとその提出候補に適用します。プロジェクトの規則で差し戻しの対象外なら、行数にかかわらず通常のレビューに進みます。
+
+- 初回も再レビューも、内容を読む前に最新の対象版で確認します。担当分や前回からの修正分だけで判定しません。
+- GitHubを使うときは変更ファイルの件数と取得件数を照合します。
+  集計が不完全なら `NEEDS_CONFIRMATION` として不足を示します。
+  レビュー未完了とし、行数超過と断定したり承認したりしません。
+- 600行以内は通常どおりレビューします。601〜1,000行は分割を提案し、内容のレビューを続けます。
+- 1,000行を超えたら内容のレビューに進まず、直ちに `L1.5_REQUEST_CHANGES` を返します。
+  `Request changes` 相当の修正依頼に、追加行数、600行以内に分ける案、未確認の範囲を書きます。
+  以前の未解決の指摘を残します。読み取り専用の担当は親に返し、GitHubには投稿しません。
+
 ## Scope and entry
 
 Prefer review-planner routing; explicit `cr:` and L1.5 re-checks are allowed.
